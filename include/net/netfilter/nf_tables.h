@@ -467,9 +467,15 @@ struct nft_set_ops {
 	void *				(*deactivate)(const struct net *net,
 						      const struct nft_set *set,
 						      const struct nft_set_elem *elem);
+#ifndef __GENKSYMS__
 	void				(*flush)(const struct net *net,
 						 const struct nft_set *set,
 						 void *priv);
+#else
+	bool				(*flush)(const struct net *net,
+						 const struct nft_set *set,
+						 void *priv);
+#endif
 	void				(*remove)(const struct net *net,
 						  const struct nft_set *set,
 						  const struct nft_set_elem *elem);
