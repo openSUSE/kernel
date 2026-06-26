@@ -336,7 +336,11 @@ struct nft_set_iter {
 	int		(*fn)(const struct nft_ctx *ctx,
 			      struct nft_set *set,
 			      const struct nft_set_iter *iter,
+#ifndef __GENKSYMS__
 			      struct nft_elem_priv *elem_priv);
+#else
+			      struct nft_set_elem *elem);
+#endif
 };
 
 /**
@@ -480,7 +484,11 @@ struct nft_set_ops {
 						  struct nft_set_ext **ext);
 	void				(*activate)(const struct net *net,
 						    const struct nft_set *set,
+#ifndef __GENKSYMS__
 						    struct nft_elem_priv *elem_priv);
+#else
+						    const struct nft_set_elem *elem);
+#endif
 #ifndef __GENKSYMS__
 	struct nft_elem_priv *		(*deactivate)(const struct net *net,
 #else
@@ -499,7 +507,11 @@ struct nft_set_ops {
 #endif
 	void				(*remove)(const struct net *net,
 						  const struct nft_set *set,
+#ifndef __GENKSYMS__
 						  struct nft_elem_priv *elem_priv);
+#else
+						  const struct nft_set_elem *elem);
+#endif
 	void				(*walk)(const struct nft_ctx *ctx,
 						struct nft_set *set,
 						struct nft_set_iter *iter);
