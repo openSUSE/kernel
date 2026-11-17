@@ -24,6 +24,7 @@ struct blk_flush_queue {
 	struct request		*flush_rq;
 
 	spinlock_t		mq_flush_lock;
+	struct rcu_head		rcu_head;
 };
 
 extern struct kmem_cache *blk_requestq_cachep;
