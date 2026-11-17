@@ -748,7 +748,9 @@ struct blk_mq_tags {
 	 * request pool
 	 */
 	spinlock_t lock;
+#ifndef __GENKSYMS__
 	struct rcu_head rcu_head;
+#endif
 };
 
 static inline struct request *blk_mq_tag_to_rq(struct blk_mq_tags *tags,
