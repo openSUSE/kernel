@@ -91,11 +91,49 @@ static inline struct strp_msg *strp_msg(struct sk_buff *skb)
 struct strparser {
 	struct sock *sk;
 
+#ifdef __GENKSYMS__
+	u32 stopped : 1;
+	u32 paused : 1;
+	u32 aborted : 1;
+	u32 interrupted : 1;
+	u32 unrecov_intr : 1;
+#else
+	union {
+		u32 sentinel;
+		struct {
+			u32 stopped : 1;
+			u32 paused : 1;
+			u32 aborted : 1;
+			u32 interrupted : 1;
+			u32 unrecov_intr : 1;
+		} b;
+	};
 	u8 stopped;
 	u8 paused;
 	u8 aborted;
 	u8 interrupted;
+#endif
+
+	struct sk_buff **skb_nextp;
+	struct sk_buff *skb_head;
+	unsigned int need_bytes;
+#ifndef __GENKSYMS__
 	u8 unrecov_intr;
+#endif
+	struct delayed_work msg_timer_work;
+	struct work_struct work;
+	struct strp_stats stats;
+	struct strp_callbacks cb;
+};
+
+struct __orig_strparser {
+	struct sock *sk;
+
+	u32 stopped : 1;
+	u32 paused : 1;
+	u32 aborted : 1;
+	u32 interrupted : 1;
+	u32 unrecov_intr : 1;
 
 	struct sk_buff **skb_nextp;
 	struct sk_buff *skb_head;
@@ -105,6 +143,12 @@ struct strparser {
 	struct strp_stats stats;
 	struct strp_callbacks cb;
 };
+
+suse_kabi_static_assert(sizeof(struct strparser) == sizeof(struct __orig_strparser));
+suse_kabi_static_assert(offsetof(struct strparser, skb_nextp) ==
+                        offsetof(struct __orig_strparser, skb_nextp));
+suse_kabi_static_assert(offsetof(struct strparser, msg_timer_work) ==
+                        offsetof(struct __orig_strparser, msg_timer_work));
 
 /* Must be called with lock held for attached socket */
 static inline void strp_pause(struct strparser *strp)
