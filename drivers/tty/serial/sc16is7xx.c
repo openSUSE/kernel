@@ -489,7 +489,7 @@ static bool sc16is7xx_regmap_precious(struct device *dev, unsigned int reg)
 
 static bool sc16is7xx_regmap_noinc(struct device *dev, unsigned int reg)
 {
-	return reg == SC16IS7XX_RHR_REG;
+	return (reg >> SC16IS7XX_REG_SHIFT) == SC16IS7XX_RHR_REG;
 }
 
 /*
