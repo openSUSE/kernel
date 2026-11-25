@@ -151,13 +151,13 @@ bool page_vma_mapped_walk(struct page_vma_mapped_walk *pvmw)
 restart:
 	pgd = pgd_offset(mm, pvmw->address);
 	if (!pgd_present(*pgd))
-		return false;
+		goto next_pmd;
 	p4d = p4d_offset(pgd, pvmw->address);
 	if (!p4d_present(*p4d))
-		return false;
+		goto next_pmd;
 	pud = pud_offset(p4d, pvmw->address);
 	if (!pud_present(*pud))
-		return false;
+		goto next_pmd;
 	pvmw->pmd = pmd_offset(pud, pvmw->address);
 	/*
 	 * Make sure the pmd value isn't cached in a register by the
@@ -168,12 +168,12 @@ restart:
 	if (pmd_trans_huge(pmde)) {
 		pvmw->ptl = pmd_lock(mm, pvmw->pmd);
 		if (!pmd_present(*pvmw->pmd))
-			return not_found(pvmw);
+			goto next_pmd;
 		if (likely(pmd_trans_huge(*pvmw->pmd))) {
 			if (pvmw->flags & PVMW_MIGRATION)
-				return not_found(pvmw);
+				goto next_pmd;
 			if (pmd_page(*pvmw->pmd) != page)
-				return not_found(pvmw);
+				goto next_pmd;
 			return true;
 		} else {
 			/* THP pmd was split under us: handle on pte level */
@@ -181,7 +181,7 @@ restart:
 			pvmw->ptl = NULL;
 		}
 	} else if (!pmd_present(pmde)) {
-		return false;
+		goto next_pmd;
 	}
 	if (!map_pte(pvmw))
 		goto next_pte;
@@ -202,6 +202,7 @@ next_pte:
 			/* Did we cross page table boundary? */
 			if (pvmw->address % PMD_SIZE == 0) {
 				pte_unmap(pvmw->pte);
+				pvmw->pte = NULL;
 				if (pvmw->ptl) {
 					spin_unlock(pvmw->ptl);
 					pvmw->ptl = NULL;
@@ -217,6 +218,27 @@ next_pte:
 			spin_lock(pvmw->ptl);
 		}
 	}
+
+next_pmd:
+	/*
+	 * A THP can be PTE-mapped across PMDs, so a
+	 * nonmatching PMD does not end the walk.
+	 */
+	if (pvmw->ptl) {
+		spin_unlock(pvmw->ptl);
+		pvmw->ptl = NULL;
+	}
+	pvmw->pmd = NULL;
+	/* Seek to next PMD only makes sense for THP */
+	if (!PageTransHuge(page))
+		return false;
+	pvmw->address += PMD_SIZE;
+	pvmw->address &= PMD_MASK;
+	if (!pvmw->address || pvmw->address >= pvmw->vma->vm_end ||
+	    pvmw->address >= __vma_address(page, pvmw->vma) +
+				hpage_nr_pages(page) * PAGE_SIZE)
+		return false;
+	goto restart;
 }
 
 /**
