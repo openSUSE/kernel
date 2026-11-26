@@ -31,22 +31,11 @@ static void blk_mq_ctx_sysfs_release(struct kobject *kobj)
 	kobject_put(&ctx->ctxs->kobj);
 }
 
-static void blk_free_flush_queue_callback(struct rcu_head *head)
-{
-	struct blk_flush_queue *fq =
-		container_of(head, struct blk_flush_queue, rcu_head);
-
-	blk_free_flush_queue(fq);
-}
-
 static void blk_mq_hw_sysfs_release(struct kobject *kobj)
 {
 	struct blk_mq_hw_ctx *hctx = container_of(kobj, struct blk_mq_hw_ctx,
 						  kobj);
 
-	if (hctx->fq)
-		call_srcu(&blk_mq_tags_srcu, &hctx->fq->rcu_head,
-				blk_free_flush_queue_callback);
 	sbitmap_free(&hctx->ctx_map);
 	free_cpumask_var(hctx->cpumask);
 	kfree(hctx->ctxs);
