@@ -310,7 +310,6 @@ static inline void *nft_elem_priv_cast(const struct nft_elem_priv *priv)
 }
 
 
-#ifndef __GENKSYMS__
 /**
  * enum nft_iter_type - nftables set iterator type
  *
@@ -322,7 +321,6 @@ enum nft_iter_type {
 	NFT_ITER_READ,
 	NFT_ITER_UPDATE,
 };
-#endif
 
 struct nft_set;
 struct nft_set_iter {
@@ -342,6 +340,20 @@ struct nft_set_iter {
 			      struct nft_set_elem *elem);
 #endif
 };
+
+struct __orig_nft_set_iter {
+	u8		genmask;
+	unsigned int	count;
+	unsigned int	skip;
+	int		err;
+	int		(*fn)(const struct nft_ctx *ctx,
+			      struct nft_set *set,
+			      const struct nft_set_iter *iter,
+			      struct nft_elem_priv *elem_priv);
+};
+
+suse_kabi_static_assert(sizeof(struct nft_set_iter) == sizeof(struct __orig_nft_set_iter));
+suse_kabi_static_assert(offsetof(struct nft_set_iter, count) == offsetof(struct __orig_nft_set_iter, count));
 
 /**
  *	struct nft_set_desc - description of set elements
