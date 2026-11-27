@@ -173,5 +173,7 @@ u32	iscsi_get_pr_transport_id_len(struct se_portal_group *, struct se_node_acl *
 		struct t10_pr_registration *, int *);
 char	*iscsi_parse_pr_out_transport_id(struct se_portal_group *, const char *,
 		u32 *, char **);
+char	*iscsi_parse_pr_out_transport_id_new(struct se_portal_group *, char *, u32,
+		u32 *, char **);
 
 #endif /* TARGET_CORE_FABRICH */

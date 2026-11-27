@@ -1601,8 +1601,15 @@ static int core_scsi3_decode_spec_i_port(
 				continue;
 			dest_rtpi = tmp_port->sep_rtpi;
 
-			i_str = tmp_tf_ops->tpg_parse_pr_out_transport_id(
-					tmp_tpg, (const char *)ptr, &tid_len,
+			if (tmp_proto_ident == SCSI_PROTOCOL_ISCSI)
+				i_str = iscsi_parse_pr_out_transport_id_new(
+					tmp_tpg, ptr, tpdl, &tid_len,
+					&iport_ptr);
+			else if (tpdl < 24)
+				continue;
+			else
+				i_str = tmp_tf_ops->tpg_parse_pr_out_transport_id(
+					tmp_tpg, ptr, &tid_len,
 					&iport_ptr);
 			if (!i_str)
 				continue;
@@ -3502,8 +3509,15 @@ static int core_scsi3_emulate_pro_register_and_move(
 		ret = -EINVAL;
 		goto out;
 	}
-	initiator_str = dest_tf_ops->tpg_parse_pr_out_transport_id(dest_se_tpg,
-			(const char *)&buf[24], &tmp_tid_len, &iport_ptr);
+	if (proto_ident == SCSI_PROTOCOL_ISCSI)
+		initiator_str = iscsi_parse_pr_out_transport_id_new(dest_se_tpg,
+					&buf[24], tid_len, &tmp_tid_len, &iport_ptr);
+	else if (tid_len >= 24)
+		initiator_str = dest_tf_ops->tpg_parse_pr_out_transport_id(dest_se_tpg,
+					&buf[24], &tmp_tid_len, &iport_ptr);
+	else
+		initiator_str = NULL;
+
 	if (!initiator_str) {
 		pr_err("SPC-3 PR REGISTER_AND_MOVE: Unable to locate"
 			" initiator_str from Transport ID\n");
