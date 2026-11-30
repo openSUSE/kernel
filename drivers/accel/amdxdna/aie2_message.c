@@ -304,11 +304,12 @@ int aie2_query_status(struct amdxdna_dev_hdl *ndev, char __user *buf,
 	struct amdxdna_hwctx *hwctx;
 	unsigned long hwctx_id;
 	dma_addr_t dma_addr;
-	u32 aie_bitmap = 0;
+	u32 buf_sz, aie_bitmap = 0;
 	u8 *buff_addr;
 	int ret, idx;
 
-	buff_addr = dma_alloc_noncoherent(xdna->ddev.dev, size, &dma_addr,
+	buf_sz = ndev->metadata.cols * ndev->metadata.size;
+	buff_addr = dma_alloc_noncoherent(xdna->ddev.dev, buf_sz, &dma_addr,
 					  DMA_FROM_DEVICE, GFP_KERNEL);
 	if (!buff_addr)
 		return -ENOMEM;
@@ -341,13 +342,14 @@ int aie2_query_status(struct amdxdna_dev_hdl *ndev, char __user *buf,
 	}
 	XDNA_DBG(xdna, "Query NPU status completed");
 
-	if (size < resp.size) {
+	if (buf_sz < resp.size) {
 		ret = -EINVAL;
-		XDNA_ERR(xdna, "Bad buffer size. Available: %u. Needs: %u", size, resp.size);
+		XDNA_ERR(xdna, "Bad buffer size. Available: %u. Needs: %u", buf_sz, resp.size);
 		goto fail;
 	}
 
-	if (copy_to_user(buf, buff_addr, resp.size)) {
+	size = min(size, resp.size);
+	if (copy_to_user(buf, buff_addr, size)) {
 		ret = -EFAULT;
 		XDNA_ERR(xdna, "Failed to copy NPU status to user space");
 		goto fail;
@@ -356,7 +358,7 @@ int aie2_query_status(struct amdxdna_dev_hdl *ndev, char __user *buf,
 	*cols_filled = aie_bitmap;
 
 fail:
-	dma_free_noncoherent(xdna->ddev.dev, size, buff_addr, dma_addr, DMA_FROM_DEVICE);
+	dma_free_noncoherent(xdna->ddev.dev, buf_sz, buff_addr, dma_addr, DMA_FROM_DEVICE);
 	return ret;
 }
 
