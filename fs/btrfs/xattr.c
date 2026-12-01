@@ -175,6 +175,7 @@ static int do_setxattr(struct btrfs_trans_handle *trans,
 		const u32 item_size = btrfs_item_size_nr(leaf, slot);
 		const u32 data_size = sizeof(*di) + name_len + size;
 		struct btrfs_item *item;
+		unsigned long name_ptr;
 		unsigned long data_ptr;
 		char *ptr;
 
@@ -205,8 +206,16 @@ static int do_setxattr(struct btrfs_trans_handle *trans,
 		ptr = btrfs_item_ptr(leaf, slot, char);
 		ptr += btrfs_item_size(leaf, item) - data_size;
 		di = (struct btrfs_dir_item *)ptr;
+		memset_extent_buffer(leaf, 0, (unsigned long)ptr +
+				     offsetof(struct btrfs_dir_item, location),
+				     sizeof(struct btrfs_disk_key));
+		btrfs_set_dir_type(leaf, di, BTRFS_FT_XATTR);
+		btrfs_set_dir_transid(leaf, di, trans->transid);
+		btrfs_set_dir_name_len(leaf, di, name_len);
 		btrfs_set_dir_data_len(leaf, di, size);
+		name_ptr = (unsigned long)(di + 1);
 		data_ptr = ((unsigned long)(di + 1)) + name_len;
+		write_extent_buffer(leaf, name, name_ptr, name_len);
 		write_extent_buffer(leaf, value, data_ptr, size);
 		btrfs_mark_buffer_dirty(leaf);
 	} else {
