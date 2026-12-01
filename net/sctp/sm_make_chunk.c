@@ -3109,6 +3109,9 @@ bool sctp_verify_asconf(const struct sctp_association *asoc,
 		*errp = param.p;
 		switch (param.p->type) {
 		case SCTP_PARAM_ERR_CAUSE:
+			if (length < sizeof(struct sctp_addip_param) +
+				     sizeof(struct sctp_errhdr))
+				return false;
 			break;
 		case SCTP_PARAM_IPV4_ADDRESS:
 			if (length != sizeof(sctp_ipv4addr_param_t))
@@ -3336,12 +3339,7 @@ static __be16 sctp_get_asconf_response(struct sctp_chunk *asconf_ack,
 				length = sizeof(sctp_addip_param_t);
 				err_param = (sctp_errhdr_t *)
 					   ((void *)asconf_ack_param + length);
-				asconf_ack_len -= length;
-				if (asconf_ack_len > 0)
-					return err_param->cause;
-				else
-					return SCTP_ERROR_INV_PARAM;
-				break;
+				return err_param->cause;
 			default:
 				return SCTP_ERROR_INV_PARAM;
 			}
@@ -3349,8 +3347,8 @@ static __be16 sctp_get_asconf_response(struct sctp_chunk *asconf_ack,
 
 		length = ntohs(asconf_ack_param->param_hdr.length);
 		asconf_ack_param = (sctp_addip_param_t *)
-					((void *)asconf_ack_param + length);
-		asconf_ack_len -= length;
+					((void *)asconf_ack_param + WORD_ROUND(length));
+		asconf_ack_len -= WORD_ROUND(length);
 	}
 
 	return err_code;
