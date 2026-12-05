@@ -2274,6 +2274,7 @@ static void btrfs_init_btree_inode(struct btrfs_fs_info *fs_info)
 	memset(&BTRFS_I(inode)->location, 0, sizeof(struct btrfs_key));
 	set_bit(BTRFS_INODE_DUMMY, &BTRFS_I(inode)->runtime_flags);
 	btrfs_insert_inode_hash(inode);
+	set_bit(AS_KERNEL_FILE, &inode->i_mapping->flags);
 }
 
 static void btrfs_init_dev_replace_locks(struct btrfs_fs_info *fs_info)
