@@ -932,6 +932,7 @@ static int kthreads_online_cpu(unsigned int cpu)
 
 	return ret;
 }
+EXPORT_SYMBOL_GPL(kthread_affine_preferred);
 
 static int kthreads_init(void)
 {
