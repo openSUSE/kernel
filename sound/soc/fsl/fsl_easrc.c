@@ -1354,8 +1354,10 @@ static void fsl_easrc_release_context(struct fsl_asrc_pair *ctx)
 	spin_lock_irqsave(&easrc->lock, lock_flags);
 
 	/* Nothing to release if the context is not owned by @ctx */
-	if (easrc->pair[ctx->index] != ctx)
+	if (easrc->pair[ctx->index] != ctx) {
+		spin_unlock_irqrestore(&easrc->lock, lock_flags);
 		return;
+	}
 
 	fsl_easrc_release_slot(easrc, ctx->index);
 
