@@ -291,6 +291,12 @@ void kthread_parkme(void)
 }
 EXPORT_SYMBOL_GPL(kthread_parkme);
 
+void __noreturn kthread_exit(long result)
+{
+	do_exit(result);
+}
+EXPORT_SYMBOL(kthread_exit);
+
 void kthread_do_exit(struct kthread *kthread, long result)
 {
 	kthread->result = result;
