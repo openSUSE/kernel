@@ -905,9 +905,6 @@ static int send_pcc_cmd(int pcc_ss_id, u16 cmd)
 					pcc_ss_data->pcc_channel->shmem;
 	unsigned int time_delta;
 
-	if (!generic_comm_base)
-		return -EFAULT;
-
 	/*
 	 * For CMD_WRITE we know for a fact the caller should have checked
 	 * the channel before writing to PCC space
