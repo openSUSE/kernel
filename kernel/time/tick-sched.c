@@ -1188,24 +1188,22 @@ void tick_nohz_idle_retain_tick(void)
 /**
  * tick_nohz_idle_enter - prepare for entering idle on the current CPU
  *
- * Called when we start the idle loop.
+ * Called with IRQs disabled on each idle loop iteration that enters
+ * cpuidle. Only the first call enters dynticks idle.
  */
 void tick_nohz_idle_enter(void)
 {
-	struct tick_sched *ts;
+	struct tick_sched *ts = this_cpu_ptr(&tick_cpu_sched);
 
-	lockdep_assert_irqs_enabled();
+	lockdep_assert_irqs_disabled();
 
-	local_irq_disable();
-
-	ts = this_cpu_ptr(&tick_cpu_sched);
+	if (ts->inidle)
+		return;
 
 	WARN_ON_ONCE(ts->timer_expires_base);
 
 	ts->inidle = 1;
 	tick_nohz_start_idle(ts);
-
-	local_irq_enable();
 }
 
 /**
@@ -1369,16 +1367,23 @@ static void tick_nohz_idle_update_tick(struct tick_sched *ts, ktime_t now)
  * Restart the idle tick when the CPU is woken up from idle
  * This also exit the RCU extended quiescent state. The CPU
  * can use RCU again after this function is called.
+ *
+ * Also called before polling idle, which is not dynticks idle: it may
+ * therefore be called outside dynticks idle, with or without IRQs
+ * disabled.
  */
 void tick_nohz_idle_exit(void)
 {
 	struct tick_sched *ts = this_cpu_ptr(&tick_cpu_sched);
 	bool idle_active, tick_stopped;
+	unsigned long flags;
 	ktime_t now;
 
-	local_irq_disable();
+	local_irq_save(flags);
 
-	WARN_ON_ONCE(!ts->inidle);
+	if (!ts->inidle)
+		goto out;
+
 	WARN_ON_ONCE(ts->timer_expires_base);
 
 	ts->inidle = 0;
@@ -1394,7 +1399,8 @@ void tick_nohz_idle_exit(void)
 	if (tick_stopped)
 		tick_nohz_idle_update_tick(ts, now);
 
-	local_irq_enable();
+out:
+	local_irq_restore(flags);
 }
 
 /*
