@@ -15,6 +15,7 @@
 #include <linux/dax.h>
 #include <linux/fs.h>
 #include <linux/sched/signal.h>
+#include <linux/sched/mm.h>
 #include <linux/uaccess.h>
 #include <linux/capability.h>
 #include <linux/kernel_stat.h>
@@ -856,7 +857,14 @@ noinline int __add_to_page_cache_locked(struct page *page,
 	page->index = offset;
 
 	if (!huge) {
+		struct mem_cgroup *tmp;
+		bool kernel_file = test_bit(AS_KERNEL_FILE, &mapping->flags);
+
+		if (kernel_file)
+			tmp = set_active_memcg(root_mem_cgroup);
 		error = mem_cgroup_charge(page, NULL, gfp);
+		if (kernel_file)
+			set_active_memcg(tmp);
 		if (error)
 			goto error;
 		charged = true;
