@@ -2307,7 +2307,7 @@ xfs_imap(
 				__func__, XFS_INO_TO_AGNO(mp, ino),
 				mp->m_sb.sb_agcount);
 		}
-		if (agbno >= xfs_ag_block_count(mp, pag->pag_agno)) {
+		if (pag && agbno >= xfs_ag_block_count(mp, pag->pag_agno)) {
 			xfs_alert(mp,
 		"%s: agbno (0x%llx) >= mp->m_sb.sb_agblocks (0x%lx)",
 				__func__, (unsigned long long)agbno,
