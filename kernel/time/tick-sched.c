@@ -1200,6 +1200,8 @@ void tick_nohz_idle_enter(void)
 	if (ts->inidle)
 		return;
 
+	/* Only report the ticks of this dynticks idle period */
+	ts->got_idle_tick = 0;
 	WARN_ON_ONCE(ts->timer_expires_base);
 
 	ts->inidle = 1;
