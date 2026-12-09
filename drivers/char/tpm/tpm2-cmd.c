@@ -785,7 +785,7 @@ unsigned long tpm2_calc_ordinal_duration(struct tpm_chip *chip, u32 ordinal)
 		duration = chip->duration[index];
 
 	if (index == TPM_LONG_LONG)
-		msecs_to_jiffies(TPM2_DURATION_LONG_LONG);
+		duration = msecs_to_jiffies(TPM2_DURATION_LONG_LONG);
 
 	if (duration <= 0)
 		duration = msecs_to_jiffies(TPM2_DURATION_DEFAULT);
