@@ -724,9 +724,12 @@ static long vfio_pin_pages_remote(struct vfio_dma *dma, unsigned long vaddr,
 			 * vaddr_get_pfns() will not return invalid
 			 * or reserved pages.
 			 */
-			nr_pages = num_pages_contiguous(
-					&batch->pages[batch->offset],
-					batch->size);
+			if (batch->size > 1)
+				nr_pages = num_pages_contiguous(
+						&batch->pages[batch->offset],
+						batch->size);
+			else
+				nr_pages = 1;
 			if (!rsvd) {
 				acct_pages = nr_pages;
 				acct_pages -= vpfn_pages(dma, iova, nr_pages);
