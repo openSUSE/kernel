@@ -396,6 +396,7 @@ cifs_check_trans2(struct mid_q_entry *mid, struct TCP_Server_Info *server,
 			dequeue_mid(mid, true);
 			return true;
 		}
+		return false;
 	}
 	mid->multiRsp = true;
 	if (mid->resp_buf) {
