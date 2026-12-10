@@ -397,6 +397,17 @@ static void do_strp_work(struct strparser *strp)
 	 */
 	strp->cb.lock(strp);
 
+	if (WARN_ONCE(strp->sentinel != 0, "net/strparser required "
+	              "internal changes due to CVE-2026-99056, "
+	              "please re-compile your out-of-tree driver.")) {
+		strp->stopped = strp->b.stopped;
+		strp->paused = strp->b.paused;
+		strp->aborted = strp->b.aborted;
+		strp->interrupted = strp->b.interrupted;
+		strp->unrecov_intr = strp->b.unrecov_intr;
+		strp->sentinel = 0;
+	}
+
 	if (unlikely(strp->stopped))
 		goto out;
 
