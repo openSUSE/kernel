@@ -5803,6 +5803,14 @@ static int hns_roce_v2_init_eq_table(struct hns_roce_dev *hr_dev)
 		}
 	}
 
+	hr_dev->irq_workq =
+		create_singlethread_workqueue("hns_roce_irq_workqueue");
+	if (!hr_dev->irq_workq) {
+		dev_err(dev, "Create irq workqueue failed!\n");
+		ret = -ENOMEM;
+		goto err_create_eq_fail;
+	}
+
 	/* enable irq */
 	hns_roce_v2_int_mask_enable(hr_dev, eq_num, EQ_ENABLE);
 
@@ -5845,13 +5853,6 @@ static int hns_roce_v2_init_eq_table(struct hns_roce_dev *hr_dev)
 		}
 	}
 
-	hr_dev->irq_workq =
-		create_singlethread_workqueue("hns_roce_irq_workqueue");
-	if (!hr_dev->irq_workq) {
-		dev_err(dev, "Create irq workqueue failed!\n");
-		ret = -ENOMEM;
-		goto err_request_irq_fail;
-	}
 
 	return 0;
 
@@ -5866,6 +5867,7 @@ err_request_irq_fail:
 		if (k < other_num + comp_num)
 			cancel_work_sync(&eq_table->eq[k - other_num].work);
 	}
+	destroy_workqueue(hr_dev->irq_workq);
 
 err_create_eq_fail:
 	for (j -= 1; j >= 0; j--)
