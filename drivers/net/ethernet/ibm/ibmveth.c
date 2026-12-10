@@ -708,6 +708,7 @@ static int ibmveth_open(struct net_device *netdev)
 out_free_bounce_buffer:
 	kfree(adapter->bounce_buffer);
 out_free_irq:
+	napi_disable(&adapter->napi);
 	free_irq(netdev->irq, netdev);
 out_free_buffer_pools:
 	while (--i >= 0) {
