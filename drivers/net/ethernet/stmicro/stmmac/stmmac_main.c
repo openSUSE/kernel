@@ -4946,7 +4946,7 @@ static unsigned int stmmac_rx_buf2_len(struct stmmac_priv *priv,
 	 */
 
 	/* Not GMAC4, or non-SPH and not last descriptor */
-	if ((priv->plat->has_gmac4 || !priv->sph_active) &&
+	if ((!priv->plat->has_gmac4 || !priv->sph_active) &&
 	    (status & rx_not_ls))
 		return priv->dma_conf.dma_buf_sz;
 
