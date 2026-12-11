@@ -260,6 +260,8 @@ static void ibmveth_replenish_buffer_pool(struct ibmveth_adapter *adapter,
 			break;
 		}
 
+		pool->skbuff[index] = skb;
+
 		dma_addr = dma_map_single(&adapter->vdev->dev, skb->data,
 				pool->buff_size, DMA_FROM_DEVICE);
 
@@ -267,7 +269,6 @@ static void ibmveth_replenish_buffer_pool(struct ibmveth_adapter *adapter,
 			goto failure;
 
 		pool->dma_addr[index] = dma_addr;
-		pool->skbuff[index] = skb;
 
 		if (rx_flush) {
 			unsigned int len = min(pool->buff_size,
@@ -707,6 +708,7 @@ static int ibmveth_open(struct net_device *netdev)
 out_free_bounce_buffer:
 	kfree(adapter->bounce_buffer);
 out_free_irq:
+	napi_disable(&adapter->napi);
 	free_irq(netdev->irq, netdev);
 out_free_buffer_pools:
 	while (--i >= 0) {
