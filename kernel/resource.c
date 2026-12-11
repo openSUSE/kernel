@@ -349,16 +349,16 @@ static int find_next_iomem_res(resource_size_t start, resource_size_t end,
 		if (p->end < start)
 			continue;
 
-		if ((p->flags & flags) != flags)
-			continue;
-		if ((desc != IORES_DESC_NONE) && (desc != p->desc))
-			continue;
-
 		/*
 		 * We found a top level range that matches what we are looking
 		 * for. Time to start checking children too.
 		 */
 		skip_children = false;
+
+		if ((p->flags & flags) != flags)
+			continue;
+		if ((desc != IORES_DESC_NONE) && (desc != p->desc))
+			continue;
 
 		/* Found a match, break */
 		break;
