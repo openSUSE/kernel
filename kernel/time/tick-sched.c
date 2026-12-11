@@ -1327,6 +1327,25 @@ void tick_nohz_idle_enter(void)
 	tick_nohz_start_idle(ts);
 }
 
+void tick_nohz_poll_enter(void)
+{
+	struct tick_sched *ts = this_cpu_ptr(&tick_cpu_sched);
+
+	tick_sched_flag_set(ts, TS_FLAG_INPOLL);
+	tick_nohz_start_idle(ts);
+}
+
+void tick_nohz_poll_exit(void)
+{
+	struct tick_sched *ts = this_cpu_ptr(&tick_cpu_sched);
+
+	guard(irqsave)();
+
+	tick_sched_flag_clear(ts, TS_FLAG_INPOLL);
+	if (tick_sched_flag_test(ts, TS_FLAG_IDLE_ACTIVE))
+		tick_nohz_stop_idle(ts, ktime_get());
+}
+
 /**
  * tick_nohz_irq_exit - Notify the tick about IRQ exit
  *
@@ -1352,8 +1371,11 @@ void tick_nohz_irq_exit(void)
 
 	if (tick_sched_flag_test(ts, TS_FLAG_INIDLE))
 		tick_nohz_start_idle(ts);
-	else
+	else {
+		if (tick_sched_flag_test(ts, TS_FLAG_INPOLL))
+			tick_nohz_start_idle(ts);
 		tick_nohz_full_update_tick(ts);
+	}
 }
 
 /**

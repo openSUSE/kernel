@@ -338,7 +338,9 @@ static void do_idle(void)
 			 * as before.
 			 */
 			tick_nohz_idle_exit();
+			tick_nohz_poll_enter();
 			cpu_idle_poll();
+			tick_nohz_poll_exit();
 		} else {
 			cpuidle_idle_call();
 		}
