@@ -397,6 +397,17 @@ static void do_strp_work(struct strparser *strp)
 	 */
 	strp->cb.lock(strp);
 
+	if (WARN_ONCE(strp->sentinel != 0, "net/strparser required "
+	              "internal changes due to CVE-2026-99056, "
+	              "please re-compile your out-of-tree driver.")) {
+		strp->stopped = strp->b.stopped;
+		strp->paused = strp->b.paused;
+		strp->aborted = strp->b.aborted;
+		strp->interrupted = strp->b.interrupted;
+		strp->unrecov_intr = strp->b.unrecov_intr;
+		strp->sentinel = 0;
+	}
+
 	if (unlikely(strp->stopped))
 		goto out;
 
@@ -503,11 +514,15 @@ void strp_unpause(struct strparser *strp)
 EXPORT_SYMBOL_GPL(strp_unpause);
 
 /* strp must already be stopped so that strp_recv will no longer be called.
- * Note that strp_done is not called with the lower socket held.
+ * Note that strp_done must not be called with the lower socket held.
  */
 void strp_done(struct strparser *strp)
 {
 	WARN_ON(!strp->stopped);
+
+	lock_sock(strp->sk);
+	/* sync with pending strp_recv */
+	release_sock(strp->sk);
 
 	cancel_delayed_work_sync(&strp->msg_timer_work);
 	cancel_work_sync(&strp->work);
