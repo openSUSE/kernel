@@ -589,7 +589,7 @@ void hci_le_conn_update(struct hci_conn *conn, u16 min, u16 max, u16 latency,
 {
 	struct le_conn_update_data *d;
 
-	d = kzalloc(sizeof(*d), GFP_KERNEL);
+	d = kzalloc_obj(*d);
 	if (!d)
 		return;
 
