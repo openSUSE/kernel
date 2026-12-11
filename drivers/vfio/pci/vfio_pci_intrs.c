@@ -261,8 +261,12 @@ static void vfio_intx_disable(struct vfio_pci_device *vdev)
 	vfio_virqfd_disable(&vdev->ctx[0].unmask);
 	vfio_virqfd_disable(&vdev->ctx[0].mask);
 	free_irq(pdev->irq, vdev);
+	kfree(vdev->ctx[0].name);
+	if (vdev->ctx[0].trigger)
+		eventfd_ctx_put(vdev->ctx[0].trigger);
 	vdev->irq_type = VFIO_PCI_NUM_IRQS;
 	vdev->num_ctx = 0;
+	kfree(vdev->ctx);
 }
 
 /*
