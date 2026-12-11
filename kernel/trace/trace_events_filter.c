@@ -1100,10 +1100,6 @@ static int regex_match_end_dynstr(char *str, struct regex *r, int len)
 
 static int regex_match_glob(char *str, struct regex *r, int len)
 {
-	/* Zero is reserved for a NUL-terminated string of unknown length. */
-	if (!len)
-		return glob_match(r->pattern, str);
-
 	return glob_match_len(r->pattern, str, len) ? 1 : 0;
 }
 
@@ -1340,7 +1336,11 @@ static void free_prog(struct event_filter *filter)
 
 static void filter_disable(struct trace_event_file *file)
 {
-	if (test_and_clear_bit(EVENT_FILE_FL_FILTERED_BIT, &file->flags))
+	unsigned long old_flags = file->flags;
+
+	file->flags &= ~EVENT_FILE_FL_FILTERED;
+
+	if (old_flags != file->flags)
 		trace_buffered_event_disable();
 }
 
@@ -1352,6 +1352,11 @@ static void __free_filter(struct event_filter *filter)
 	free_prog(filter);
 	kfree(filter->filter_string);
 	kfree(filter);
+}
+
+void free_event_filter(struct event_filter *filter)
+{
+	__free_filter(filter);
 }
 
 static inline void __remove_filter(struct trace_event_file *file)
@@ -1372,31 +1377,45 @@ static void filter_free_subsystem_preds(struct trace_subsystem_dir *dir,
 	}
 }
 
-static void free_filter_list(struct event_filter *filter_list)
+struct filter_list {
+	struct list_head	list;
+	struct event_filter	*filter;
+};
+
+struct filter_head {
+	struct list_head	list;
+	union {
+		struct rcu_head		rcu;
+		struct rcu_work		rwork;
+	};
+};
+
+static void free_filter_list(struct filter_head *filter_list)
 {
-	struct event_filter *filter_item, *tmp;
+	struct filter_list *filter_item, *tmp;
 
 	list_for_each_entry_safe(filter_item, tmp, &filter_list->list, list) {
+		__free_filter(filter_item->filter);
 		list_del(&filter_item->list);
-		__free_filter(filter_item);
+		kfree(filter_item);
 	}
-	__free_filter(filter_list);
+	kfree(filter_list);
 }
 
 static void free_filter_list_work(struct work_struct *work)
 {
-	struct event_filter *filter_list;
+	struct filter_head *filter_list;
 
-	filter_list = container_of(to_rcu_work(work), struct event_filter, rwork);
+	filter_list = container_of(to_rcu_work(work), struct filter_head, rwork);
 	free_filter_list(filter_list);
 }
 
 static void free_filter_list_tasks(struct rcu_head *rhp)
 {
-	struct event_filter *filter = container_of(rhp, struct event_filter, rcu);
+	struct filter_head *filter_list = container_of(rhp, struct filter_head, rcu);
 
-	INIT_RCU_WORK(&filter->rwork, free_filter_list_work);
-	queue_rcu_work(system_dfl_wq, &filter->rwork);
+	INIT_RCU_WORK(&filter_list->rwork, free_filter_list_work);
+	queue_rcu_work(system_dfl_wq, &filter_list->rwork);
 }
 
 /*
@@ -1405,25 +1424,43 @@ static void free_filter_list_tasks(struct rcu_head *rhp)
  * Instead of waiting for it, simply call these via the call_rcu*()
  * variants.
  */
-static void delay_free_filter(struct event_filter *filter)
+static void delay_free_filter(struct filter_head *head)
 {
-	if (!filter)
-		return;
-	call_rcu_tasks_trace(&filter->rcu, free_filter_list_tasks);
+	call_rcu_tasks_trace(&head->rcu, free_filter_list_tasks);
 }
 
-static void free_filter_init(struct event_filter *filter)
+static void try_delay_free_filter(struct event_filter *filter)
 {
-	if (!filter)
-		return;
+	struct filter_head *head;
+	struct filter_list *item;
 
-	INIT_LIST_HEAD(&filter->list);
-	delay_free_filter(filter);
+	head = kmalloc_obj(*head);
+	if (!head)
+		goto free_now;
+
+	INIT_LIST_HEAD(&head->list);
+
+	item = kmalloc_obj(*item);
+	if (!item) {
+		kfree(head);
+		goto free_now;
+	}
+
+	item->filter = filter;
+	list_add_tail(&item->list, &head->list);
+	delay_free_filter(head);
+	return;
+
+ free_now:
+	/* Make sure the filter is not being used */
+	tracepoint_synchronize_unregister();
+	__free_filter(filter);
 }
 
-void free_event_filter(struct event_filter *filter)
+static inline void __free_subsystem_filter(struct trace_event_file *file)
 {
-	free_filter_init(filter);
+	__free_filter(event_filter(file));
+	file->filter = NULL;
 }
 
 static inline void event_set_filter(struct trace_event_file *file,
@@ -1442,33 +1479,47 @@ static void filter_free_subsystem_filters(struct trace_subsystem_dir *dir,
 					  struct event_filter *filter)
 {
 	struct trace_event_file *file;
-	struct event_filter *filter_list = NULL;
-	struct event_filter *efilter;
+	struct filter_head *head;
+	struct filter_list *item;
 
-	if (filter) {
-		filter_list = filter;
-		INIT_LIST_HEAD(&filter->list);
-	}
+	head = kmalloc_obj(*head);
+	if (!head)
+		goto free_now;
+
+	INIT_LIST_HEAD(&head->list);
 
 	list_for_each_entry(file, &tr->events, list) {
 		if (file->system != dir)
 			continue;
-
-		efilter = event_filter(file);
-		if (!efilter)
-			continue;
-
-		if (!filter_list) {
-			filter_list = efilter;
-			INIT_LIST_HEAD(&efilter->list);
-		} else {
-			list_add_tail(&efilter->list, &filter_list->list);
-		}
-
+		item = kmalloc_obj(*item);
+		if (!item)
+			goto free_now;
+		item->filter = event_filter(file);
+		list_add_tail(&item->list, &head->list);
 		event_clear_filter(file);
 	}
 
-	delay_free_filter(filter_list);
+	item = kmalloc_obj(*item);
+	if (!item)
+		goto free_now;
+
+	item->filter = filter;
+	list_add_tail(&item->list, &head->list);
+
+	delay_free_filter(head);
+	return;
+ free_now:
+	tracepoint_synchronize_unregister();
+
+	if (head)
+		free_filter_list(head);
+
+	list_for_each_entry(file, &tr->events, list) {
+		if (file->system != dir || !file->filter)
+			continue;
+		__free_subsystem_filter(file);
+	}
+	__free_filter(filter);
 }
 
 int filter_assign_type(const char *type)
@@ -2245,7 +2296,11 @@ static int process_preds(struct trace_event_call *call,
 
 static inline void event_set_filtered_flag(struct trace_event_file *file)
 {
-	if (!test_and_set_bit(EVENT_FILE_FL_FILTERED_BIT, &file->flags))
+	unsigned long old_flags = file->flags;
+
+	file->flags |= EVENT_FILE_FL_FILTERED;
+
+	if (old_flags != file->flags)
 		trace_buffered_event_enable();
 }
 
@@ -2255,14 +2310,14 @@ static int process_system_preds(struct trace_subsystem_dir *dir,
 				char *filter_string)
 {
 	struct trace_event_file *file;
+	struct filter_list *filter_item;
 	struct event_filter *filter = NULL;
-	struct event_filter *filter_list;
-	struct event_filter *efilter;
+	struct filter_head *filter_list;
 	bool fail = true;
 	int ret = -ENOMEM;
 	int err;
 
-	filter_list = kzalloc_obj(*filter_list);
+	filter_list = kmalloc_obj(*filter_list);
 	if (!filter_list)
 		return -ENOMEM;
 
@@ -2291,16 +2346,18 @@ static int process_system_preds(struct trace_subsystem_dir *dir,
 			fail = false;
 		}
 
+		filter_item = kzalloc_obj(*filter_item);
+		if (!filter_item)
+			goto fail_mem;
+
+		list_add_tail(&filter_item->list, &filter_list->list);
 		/*
 		 * Regardless of if this returned an error, we still
 		 * replace the filter for the call.
 		 */
-		efilter = event_filter(file);
+		filter_item->filter = event_filter(file);
 		event_set_filter(file, filter);
 		filter = NULL;
-
-		if (efilter)
-			list_add_tail(&efilter->list, &filter_list->list);
 	}
 
 	if (fail)
@@ -2467,7 +2524,7 @@ int apply_event_filter(struct trace_event_file *file, char *filter_string)
 
 		event_clear_filter(file);
 
-		free_filter_init(filter);
+		try_delay_free_filter(filter);
 
 		return 0;
 	}
@@ -2490,7 +2547,9 @@ int apply_event_filter(struct trace_event_file *file, char *filter_string)
 			filter_disable(file);
 
 		event_set_filter(file, filter);
-		free_filter_init(tmp);
+
+		if (tmp)
+			try_delay_free_filter(tmp);
 	}
 
 	return err;
@@ -2540,7 +2599,7 @@ void ftrace_profile_free_filter(struct perf_event *event)
 	struct event_filter *filter = event->filter;
 
 	event->filter = NULL;
-	free_filter_init(filter);
+	__free_filter(filter);
 }
 
 struct function_filter_data {
@@ -2887,7 +2946,7 @@ static __init int ftrace_test_event_filter(void)
 
 		mutex_unlock(&event_mutex);
 
-		free_filter_init(filter);
+		__free_filter(filter);
 
 		if (test_pred_visited) {
 			printk(KERN_INFO

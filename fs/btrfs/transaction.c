@@ -511,11 +511,10 @@ int btrfs_record_root_in_trans(struct btrfs_trans_handle *trans,
 	 * see record_root_in_trans for comments about IN_TRANS_SETUP usage
 	 * and barriers
 	 */
-	if (btrfs_get_root_last_trans(root) == trans->transid) {
-		smp_rmb();
-		if (!test_bit(BTRFS_ROOT_IN_TRANS_SETUP, &root->state))
-			return 0;
-	}
+	smp_rmb();
+	if (btrfs_get_root_last_trans(root) == trans->transid &&
+	    !test_bit(BTRFS_ROOT_IN_TRANS_SETUP, &root->state))
+		return 0;
 
 	mutex_lock(&fs_info->reloc_mutex);
 	ret = record_root_in_trans(trans, root, false);
@@ -699,8 +698,6 @@ start_transaction(struct btrfs_root *root, unsigned int num_items,
 			if (ret)
 				goto reserve_fail;
 			ret = btrfs_delayed_refs_rsv_refill(fs_info, flush);
-			if (ret == -EAGAIN)
-				ret = 0;
 		}
 
 		if (ret)

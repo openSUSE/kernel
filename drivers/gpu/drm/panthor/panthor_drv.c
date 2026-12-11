@@ -365,9 +365,7 @@ panthor_sync_signal_free(struct panthor_sync_signal *sig_sync)
 	if (!sig_sync)
 		return;
 
-	if (sig_sync->syncobj)
-		drm_syncobj_put(sig_sync->syncobj);
-
+	drm_syncobj_put(sig_sync->syncobj);
 	dma_fence_chain_free(sig_sync->chain);
 	dma_fence_put(sig_sync->fence);
 	kfree(sig_sync);

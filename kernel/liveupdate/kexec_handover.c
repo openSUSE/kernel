@@ -1835,8 +1835,13 @@ static __init int kho_init(void)
 		goto err_free_kho_radix_tree;
 	}
 
-	kho_debugfs_init();
-	kho_out_debugfs_init(&kho_out.dbg);
+	err = kho_debugfs_init();
+	if (err)
+		goto err_free_fdt;
+
+	err = kho_out_debugfs_init(&kho_out.dbg);
+	if (err)
+		goto err_free_fdt;
 
 	err = kho_out_fdt_setup();
 	if (err)
@@ -1882,13 +1887,11 @@ err_free_kho_radix_tree:
 	kho_radix_destroy_tree(tree);
 err_free_scratch:
 	kho_out.fdt = NULL;
-	if (!is_kho_boot()) {
-		for (int i = 0; i < kho_scratch_cnt; i++) {
-			void *start = __va(kho_scratch[i].addr);
-			void *end = start + kho_scratch[i].size;
+	for (int i = 0; i < kho_scratch_cnt; i++) {
+		void *start = __va(kho_scratch[i].addr);
+		void *end = start + kho_scratch[i].size;
 
-			free_reserved_area(start, end, -1, "");
-		}
+		free_reserved_area(start, end, -1, "");
 	}
 	kho_enable = false;
 	return err;

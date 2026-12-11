@@ -115,22 +115,6 @@ static void gpio_virtuser_dbgfs_emit_value_array(char *buf,
 	buf[i++] = '\n';
 }
 
-/*
- * The *_atomic attributes call the GPIO API from hard interrupt context,
- * which only works for lines whose chip doesn't sleep.
- */
-static bool gpio_virtuser_descs_cansleep(struct gpio_descs *descs)
-{
-	unsigned int i;
-
-	for (i = 0; i < descs->ndescs; i++) {
-		if (gpiod_cansleep(descs->desc[i]))
-			return true;
-	}
-
-	return false;
-}
-
 static void gpio_virtuser_get_value_array_atomic(struct irq_work *work)
 {
 	struct gpio_virtuser_irq_work_context *ctx =
@@ -151,9 +135,6 @@ static int gpio_virtuser_get_array_value(struct gpio_descs *descs,
 		return gpiod_get_array_value_cansleep(descs->ndescs,
 						      descs->desc,
 						      descs->info, values);
-
-	if (gpio_virtuser_descs_cansleep(descs))
-		return -EOPNOTSUPP;
 
 	gpio_virtuser_init_irq_work_context(&ctx);
 	ctx.work = IRQ_WORK_INIT_HARD(gpio_virtuser_get_value_array_atomic);
@@ -232,9 +213,6 @@ static int gpio_virtuser_set_array_value(struct gpio_descs *descs,
 
 	if (!atomic)
 		return gpiod_multi_set_value_cansleep(descs, values);
-
-	if (gpio_virtuser_descs_cansleep(descs))
-		return -EOPNOTSUPP;
 
 	gpio_virtuser_init_irq_work_context(&ctx);
 	ctx.work = IRQ_WORK_INIT_HARD(gpio_virtuser_set_value_array_atomic);
@@ -365,8 +343,6 @@ static ssize_t gpio_virtuser_direction_do_read(struct file *file,
 
 	if (!atomic)
 		dir = gpiod_get_direction(desc);
-	else if (gpiod_cansleep(desc))
-		return -EOPNOTSUPP;
 	else
 		dir = gpio_virtuser_get_direction_atomic(desc);
 	if (dir < 0)
@@ -398,9 +374,6 @@ static int gpio_virtuser_set_direction_atomic(struct gpio_desc *desc,
 					      int dir, int val)
 {
 	struct gpio_virtuser_irq_work_context ctx;
-
-	if (gpiod_cansleep(desc))
-		return -EOPNOTSUPP;
 
 	gpio_virtuser_init_irq_work_context(&ctx);
 	ctx.work = IRQ_WORK_INIT_HARD(gpio_virtuser_do_set_direction_atomic);
@@ -546,9 +519,6 @@ static int gpio_virtuser_value_atomic_get(void *data, u64 *val)
 	struct gpio_virtuser_line_data *ld = data;
 	struct gpio_virtuser_irq_work_context ctx;
 
-	if (gpiod_cansleep(ld->ad.desc))
-		return -EOPNOTSUPP;
-
 	gpio_virtuser_init_irq_work_context(&ctx);
 	ctx.work = IRQ_WORK_INIT_HARD(gpio_virtuser_get_value_atomic);
 	ctx.desc = ld->ad.desc;
@@ -579,9 +549,6 @@ static int gpio_virtuser_value_atomic_set(void *data, u64 val)
 
 	if (val > 1)
 		return -EINVAL;
-
-	if (gpiod_cansleep(ld->ad.desc))
-		return -EOPNOTSUPP;
 
 	gpio_virtuser_init_irq_work_context(&ctx);
 	ctx.work = IRQ_WORK_INIT_HARD(gpio_virtuser_set_value_atomic);

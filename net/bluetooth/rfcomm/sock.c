@@ -65,8 +65,7 @@ static void rfcomm_sk_data_ready(struct rfcomm_dlc *d, struct sk_buff *skb)
 static void rfcomm_sk_state_change(struct rfcomm_dlc *d, int err)
 	__must_hold(&d->lock)
 {
-	struct sock *sk = d->owner, *parent, *parent_ref = NULL;
-	bool kill;
+	struct sock *sk = d->owner, *parent;
 
 	if (!sk)
 		return;
@@ -83,9 +82,6 @@ static void rfcomm_sk_state_change(struct rfcomm_dlc *d, int err)
 	parent = bt_sk(sk)->parent;
 	if (parent) {
 		if (d->state == BT_CLOSED) {
-			/* Keep the listener alive across unlink. */
-			sock_hold(parent);
-			parent_ref = parent;
 			sock_set_flag(sk, SOCK_ZAPPED);
 			bt_accept_unlink(sk);
 		}
@@ -99,14 +95,11 @@ static void rfcomm_sk_state_change(struct rfcomm_dlc *d, int err)
 
 	release_sock(sk);
 
-	kill = parent && sock_flag(sk, SOCK_ZAPPED);
-	if (kill || parent_ref) {
-		/* Socket destruction takes a DLC lock. */
+	if (parent && sock_flag(sk, SOCK_ZAPPED)) {
+		/* We have to drop DLC lock here, otherwise
+		 * rfcomm_sock_destruct() will dead lock. */
 		rfcomm_dlc_unlock(d);
-		if (kill)
-			rfcomm_sock_kill(sk);
-		if (parent_ref)
-			sock_put(parent_ref);
+		rfcomm_sock_kill(sk);
 		rfcomm_dlc_lock(d);
 	}
 }
@@ -748,8 +741,9 @@ static int rfcomm_sock_getsockopt_old(struct socket *sock, int optname,
 				      sockopt_t *sopt)
 {
 	struct sock *sk = sock->sk;
+	struct sock *l2cap_sk;
+	struct l2cap_conn *conn;
 	struct rfcomm_conninfo cinfo;
-	struct rfcomm_dlc *d;
 	int err = 0;
 	size_t len;
 	u32 opt;
@@ -792,21 +786,20 @@ static int rfcomm_sock_getsockopt_old(struct socket *sock, int optname,
 		break;
 
 	case RFCOMM_CONNINFO:
-		if (sk->sk_state != BT_CONNECTED &&
-		    !(sk->sk_state == BT_CONNECT2 &&
-		      rfcomm_pi(sk)->dlc->defer_setup)) {
+		if ((sk->sk_state != BT_CONNECTED &&
+		     !(sk->sk_state == BT_CONNECT2 &&
+		       rfcomm_pi(sk)->dlc->defer_setup)) ||
+		    !rfcomm_pi(sk)->dlc->session) {
 			err = -ENOTCONN;
 			break;
 		}
 
-		d = rfcomm_pi(sk)->dlc;
-		rfcomm_dlc_hold(d);
-		release_sock(sk);
-		err = rfcomm_dlc_get_conninfo(d, &cinfo);
-		rfcomm_dlc_put(d);
-		lock_sock(sk);
-		if (err)
-			break;
+		l2cap_sk = rfcomm_pi(sk)->dlc->session->sock->sk;
+		conn = l2cap_pi(l2cap_sk)->chan->conn;
+
+		memset(&cinfo, 0, sizeof(cinfo));
+		cinfo.hci_handle = conn->hcon->handle;
+		memcpy(cinfo.dev_class, conn->hcon->dev_class, 3);
 
 		len = min(len, sizeof(cinfo));
 		if (copy_to_iter(&cinfo, len, &sopt->iter_out) != len)

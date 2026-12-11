@@ -78,19 +78,18 @@ static int nvmet_ctrl_state_show(struct seq_file *m, void *p)
 	bool sep = false;
 	int i;
 
-	for (i = 0; i < BITS_PER_TYPE(u32); i++) {
-		u32 state = BIT(i);
+	for (i = 0; i < ARRAY_SIZE(csts_state_names); i++) {
+		int state = BIT(i);
 
 		if (!(ctrl->csts & state))
 			continue;
 		if (sep)
 			seq_puts(m, "|");
 		sep = true;
-		if (state < ARRAY_SIZE(csts_state_names) &&
-		    csts_state_names[state])
+		if (csts_state_names[state])
 			seq_puts(m, csts_state_names[state]);
 		else
-			seq_printf(m, "%u", state);
+			seq_printf(m, "%d", state);
 	}
 	if (sep)
 		seq_printf(m, "\n");

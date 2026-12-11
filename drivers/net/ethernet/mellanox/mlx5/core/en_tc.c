@@ -3915,8 +3915,7 @@ alloc_branch_attr(struct mlx5e_tc_flow *flow,
 
 	return err;
 out_err:
-	kvfree(attr->parse_attr);
-	kfree(attr);
+	kfree(*cond_attr);
 	*cond_attr = NULL;
 	return err;
 }

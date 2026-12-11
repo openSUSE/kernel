@@ -2539,7 +2539,7 @@ try_again:
 	/*
 	 * We're only intended to deal with the non-Compound page here.
 	 * The page cannot become compound pages again as folio has been
-	 * split and extra refcnt is held.
+	 * splited and extra refcnt is held.
 	 */
 	WARN_ON(folio_test_large(folio));
 

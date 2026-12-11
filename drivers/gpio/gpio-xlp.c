@@ -293,7 +293,7 @@ static int xlp_gpio_probe(struct platform_device *pdev)
 	girq->default_type = IRQ_TYPE_NONE;
 	girq->handler = handle_level_irq;
 
-	err = devm_gpiochip_add_data(&pdev->dev, gc, priv);
+	err = gpiochip_add_data(gc, priv);
 	if (err < 0)
 		return err;
 
