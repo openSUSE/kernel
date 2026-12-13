@@ -314,7 +314,7 @@ static int idxd_dmaengine_drv_probe(struct idxd_dev *idxd_dev)
 	if (!idxd_wq_driver_name_match(wq, dev)) {
 		idxd->cmd_status = IDXD_SCMD_WQ_NO_DRV_NAME;
 		rc = -ENODEV;
-		goto err;
+		goto err_irq;
 	}
 
 	wq->type = IDXD_WQT_KERNEL;
