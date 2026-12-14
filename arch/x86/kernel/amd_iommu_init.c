@@ -32,6 +32,7 @@
 #include <asm/gart.h>
 #include <asm/x86_init.h>
 #include <asm/iommu_table.h>
+#include <asm-generic/sizes.h>
 /*
  * definitions for the ACPI scanning code
  */
@@ -1334,6 +1335,39 @@ static struct syscore_ops amd_iommu_syscore_ops = {
 };
 
 /*
+ * Apply workaround for Zen1 to Zen5(BRH) generation of processors.
+ * References: CVE-2024-21963
+ */
+static bool __init amd_iommu_force_max_dev_table(void)
+{
+	bool is_zen6 = false;
+
+	switch (boot_cpu_data.x86) {
+	case 0x1a:
+		switch(boot_cpu_data.x86_model) {
+		case 0x50 ... 0x5f:
+		case 0x80 ... 0xaf:
+		case 0xc0 ... 0xcf:
+		case 0xd8 ... 0xef:
+			is_zen6 = true;
+			break;
+		default:
+			break;
+		}
+	default:
+		break;
+	}
+
+	if (boot_cpu_data.x86 >= 0x17 && boot_cpu_data.x86 <= 0x1a) {
+		if (is_zen6)
+			return false;
+		else
+			return true;
+	}
+	return false;
+}
+
+/*
  * This is the core init function for AMD IOMMU hardware in the system.
  * This function is called from the generic x86 DMA layer initialization
  * code.
@@ -1379,6 +1413,12 @@ static int __init amd_iommu_init(void)
 		goto out;
 
 	dev_table_size     = tbl_size(DEV_TABLE_ENTRY_SIZE);
+	if (amd_iommu_force_max_dev_table()) {
+		pr_info("Force device table to maximum size\n");
+		dev_table_size = SZ_2M;
+	} else {
+		dev_table_size     = tbl_size(DEV_TABLE_ENTRY_SIZE);
+	}
 	alias_table_size   = tbl_size(ALIAS_TABLE_ENTRY_SIZE);
 	rlookup_table_size = tbl_size(RLOOKUP_TABLE_ENTRY_SIZE);
 
