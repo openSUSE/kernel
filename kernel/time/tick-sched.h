@@ -29,6 +29,8 @@ struct tick_device {
 #define TS_FLAG_NOHZ		BIT(4)
 /* High resolution tick mode */
 #define TS_FLAG_HIGHRES		BIT(5)
+/* The CPU is in polling idle */
+#define TS_FLAG_INPOLL		BIT(6)
 
 /**
  * struct tick_sched - sched tick emulation and no idle tick control/stats
