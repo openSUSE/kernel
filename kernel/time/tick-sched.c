@@ -1101,7 +1101,7 @@ void __tick_nohz_user_enter(void)
 		return;
 
 	if (can_stop_full_tick(cpu, ts))
-		tick_nohz_stop_sched_tick(ts, cpu);
+		tick_nohz_full_stop_tick(ts, cpu);
 }
 #endif /* CONFIG_NO_HZ_FULL */
 
