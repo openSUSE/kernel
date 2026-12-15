@@ -779,6 +779,9 @@ int iommu_dma_map_sg(struct device *dev, struct scatterlist *sg,
 		sg_dma_len(s) = s_length;
 		s->offset -= s_iova_off;
 		s_length = iova_align(iovad, s_length + s_iova_off);
+		if (s_length != (unsigned int)s_length) {
+			goto out_restore_sg;
+		}
 		s->length = s_length;
 
 		/*
@@ -795,7 +798,10 @@ int iommu_dma_map_sg(struct device *dev, struct scatterlist *sg,
 		 *   time through here (i.e. before it has a meaningful value).
 		 */
 		if (pad_len && pad_len < s_length - 1) {
-			prev->length += pad_len;
+			size_t new_prev_len = prev->length + pad_len;
+			if (new_prev_len != (unsigned int)new_prev_len)
+				goto out_restore_sg;
+			prev->length = new_prev_len;
 			iova_len += pad_len;
 		}
 
