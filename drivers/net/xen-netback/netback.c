@@ -853,16 +853,22 @@ static bool tx_credit_exceeded(struct xenvif_queue *queue, unsigned size)
 	return false;
 }
 
-/* No locking is required in xenvif_mcast_add/del() as they are
- * only ever invoked from NAPI poll. An RCU list is used because
- * xenvif_mcast_match() is called asynchronously, during start_xmit.
+/* xenvif_mcast_add/del() are invoked from NAPI poll of the queue the
+ * request arrived on. With multiple queues, the polls of different queues
+ * can run concurrently on different CPUs, so updates to the per-vif list
+ * and its count are serialised by fe_mcast_lock. An RCU list is used
+ * because xenvif_mcast_match() is called asynchronously, during
+ * start_xmit.
  */
 
 static int xenvif_mcast_add(struct xenvif *vif, const u8 *addr)
 {
 	struct xenvif_mcast_addr *mcast;
 
+	spin_lock(&vif->fe_mcast_lock);
+
 	if (vif->fe_mcast_count == XEN_NETBK_MCAST_MAX) {
+		spin_unlock(&vif->fe_mcast_lock);
 		if (net_ratelimit())
 			netdev_err(vif->dev,
 				   "Too many multicast addresses\n");
@@ -870,12 +876,15 @@ static int xenvif_mcast_add(struct xenvif *vif, const u8 *addr)
 	}
 
 	mcast = kzalloc(sizeof(*mcast), GFP_ATOMIC);
-	if (!mcast)
+	if (!mcast) {
+		spin_unlock(&vif->fe_mcast_lock);
 		return -ENOMEM;
+	}
 
 	ether_addr_copy(mcast->addr, addr);
 	list_add_tail_rcu(&mcast->entry, &vif->fe_mcast_addr);
 	vif->fe_mcast_count++;
+	spin_unlock(&vif->fe_mcast_lock);
 
 	return 0;
 }
@@ -884,7 +893,9 @@ static void xenvif_mcast_del(struct xenvif *vif, const u8 *addr)
 {
 	struct xenvif_mcast_addr *mcast;
 
-	list_for_each_entry_rcu(mcast, &vif->fe_mcast_addr, entry) {
+	spin_lock(&vif->fe_mcast_lock);
+
+	list_for_each_entry(mcast, &vif->fe_mcast_addr, entry) {
 		if (ether_addr_equal(addr, mcast->addr)) {
 			--vif->fe_mcast_count;
 			list_del_rcu(&mcast->entry);
@@ -892,6 +903,7 @@ static void xenvif_mcast_del(struct xenvif *vif, const u8 *addr)
 			break;
 		}
 	}
+	spin_unlock(&vif->fe_mcast_lock);
 }
 
 bool xenvif_mcast_match(struct xenvif *vif, const u8 *addr)
