@@ -6619,7 +6619,10 @@ static int l2cap_finish_move(struct l2cap_chan *chan)
 	BT_DBG("chan %p", chan);
 
 	chan->rx_state = L2CAP_RX_STATE_RECV;
-	chan->conn->mtu = chan->conn->hcon->mtu;
+	if (chan->hs_hcon)
+		chan->conn->mtu = chan->hs_hcon->mtu;
+	else
+		chan->conn->mtu = chan->conn->hcon->mtu;
 
 	return l2cap_resegment(chan);
 }
