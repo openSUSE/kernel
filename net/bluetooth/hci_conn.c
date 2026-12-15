@@ -331,10 +331,8 @@ static int hci_enhanced_setup_sync(struct hci_dev *hdev, void *data)
 		cp.out_pcm_sample_payload_msb_pos = 0;
 		cp.in_data_path = conn->codec.data_path;
 		cp.out_data_path = conn->codec.data_path;
-		if (conn->codec.data_path) {
-			cp.in_transport_unit_size = 1;
-			cp.out_transport_unit_size = 1;
-		}
+		cp.in_transport_unit_size = 1;
+		cp.out_transport_unit_size = 1;
 		break;
 
 	case BT_CODEC_TRANSPARENT:
@@ -359,10 +357,8 @@ static int hci_enhanced_setup_sync(struct hci_dev *hdev, void *data)
 		cp.out_pcm_sample_payload_msb_pos = 0;
 		cp.in_data_path = conn->codec.data_path;
 		cp.out_data_path = conn->codec.data_path;
-		if (conn->codec.data_path) {
-			cp.in_transport_unit_size = 1;
-			cp.out_transport_unit_size = 1;
-		}
+		cp.in_transport_unit_size = 1;
+		cp.out_transport_unit_size = 1;
 		break;
 
 	case BT_CODEC_CVSD:
@@ -392,10 +388,8 @@ static int hci_enhanced_setup_sync(struct hci_dev *hdev, void *data)
 		cp.out_pcm_sample_payload_msb_pos = 0;
 		cp.in_data_path = conn->codec.data_path;
 		cp.out_data_path = conn->codec.data_path;
-		if (conn->codec.data_path) {
-			cp.in_transport_unit_size = 16;
-			cp.out_transport_unit_size = 16;
-		}
+		cp.in_transport_unit_size = 16;
+		cp.out_transport_unit_size = 16;
 		break;
 	default:
 		goto unlock;
