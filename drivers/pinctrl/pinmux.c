@@ -462,10 +462,11 @@ int pinmux_enable_setting(struct pinctrl_setting const *setting)
 err_set_mux:
 	for (i = 0; i < num_pins; i++) {
 		desc = pin_desc_get(pctldev, pins[i]);
-		mutex_lock(&desc->mux_lock);
-		if (desc)
+		if (desc) {
+			mutex_lock(&desc->mux_lock);
 			desc->mux_setting = NULL;
-		mutex_unlock(&desc->mux_lock);
+			mutex_unlock(&desc->mux_lock);
+		}
 	}
 err_pin_request:
 	/* On error release all taken pins */
