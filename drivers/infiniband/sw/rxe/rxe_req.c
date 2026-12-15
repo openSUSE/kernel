@@ -745,7 +745,7 @@ next_wqe:
 
 	if (fill_packet(qp, wqe, &pkt, skb, payload)) {
 		pr_debug("qp#%d Error during fill packet\n", qp_num(qp));
-		kfree_skb(skb);
+		rxe_put_skb(skb);
 		goto err;
 	}
 
