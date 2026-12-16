@@ -492,9 +492,8 @@ key_ref_t search_process_keyrings(struct key_type *type,
 		/* defend against the auth key being revoked */
 		down_read(&cred->request_key_auth->sem);
 
-		if (key_validate(cred->request_key_auth) == 0) {
-			rka = cred->request_key_auth->payload.data;
-
+		rka = cred->request_key_auth->payload.data;
+		if (rka && key_validate(cred->request_key_auth) == 0) {
 			key_ref = search_process_keyrings(type, description,
 							  match, rka->cred);
 
@@ -662,7 +661,8 @@ try_again:
 			goto error;
 
 		down_read(&cred->request_key_auth->sem);
-		if (cred->request_key_auth->flags & KEY_FLAG_REVOKED) {
+		if (test_bit(KEY_FLAG_REVOKED,
+			     &cred->request_key_auth->flags)) {
 			key_ref = ERR_PTR(-EKEYREVOKED);
 			key = NULL;
 		} else {
