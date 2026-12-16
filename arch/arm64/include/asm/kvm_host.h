@@ -293,7 +293,11 @@ struct kvm_arch {
 	 * Stage 2 paging state for VMs with nested S2 using a virtual
 	 * VMID.
 	 */
+#ifdef __GENKSYMS__
+	struct kvm_s2_mmu *nested_mmus;
+#else
 	struct kvm_s2_mmu **nested_mmus;
+#endif
 	size_t nested_mmus_size;
 	int nested_mmus_next;
 
