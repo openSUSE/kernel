@@ -1190,7 +1190,10 @@ static int proc_control(struct usb_dev_state *ps, void __user *arg)
 		ctrl.wIndex, ctrl.wLength);
 	if (ctrl.bRequestType & 0x80 && wLength) {
 		pipe = usb_rcvctrlpipe(dev, 0);
+		usb_fill_control_urb(urb, dev, pipe, (unsigned char *) dr, tbuf,
+			wLength, NULL, NULL);
 		snoop_urb(dev, NULL, pipe, wLength, tmo, SUBMIT, NULL, 0);
+
 
 		usb_unlock_device(dev);
 		i = usbfs_start_wait_urb(urb, tmo, &actlen);
