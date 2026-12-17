@@ -8,6 +8,7 @@
  * as published by the Free Software Foundation.
  */
 
+#include <linux/rcupdate.h>
 #include <linux/bpf.h>
 #include <linux/errno.h>
 #include <linux/errqueue.h>
@@ -386,8 +387,12 @@ static int kcm_parse_func_strparser(struct strparser *strp, struct sk_buff *skb)
 {
 	struct kcm_psock *psock = container_of(strp, struct kcm_psock, strp);
 	struct bpf_prog *prog = psock->bpf_prog;
+	int res;
 
-	return (*prog->bpf_func)(skb, prog->insnsi);
+	rcu_read_lock();
+	res = (*prog->bpf_func)(skb, prog->insnsi);
+	rcu_read_unlock();
+	return res;
 }
 
 static int kcm_read_sock_done(struct strparser *strp, int err)
