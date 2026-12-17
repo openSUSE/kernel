@@ -76,9 +76,19 @@ int rds_rdma_cm_event_handler(struct rdma_cm_id *cm_id,
 		break;
 
 	case RDMA_CM_EVENT_ADDR_RESOLVED:
-		/* XXX do we need to clean up if this fails? */
 		ret = rdma_resolve_route(cm_id,
 					 RDS_RDMA_RESOLVE_TIMEOUT_MS);
+		if (ret) {
+			/* A non-zero return has the rdma_cm destroy
+			 * the id, but it is still ic->i_cm_id, which
+			 * the connection's shutdown would then
+			 * disconnect and destroy again.  Drop the
+			 * connection and keep the id for that
+			 * shutdown.
+			 */
+			rds_conn_drop(conn);
+			ret = 0;
+		}
 		break;
 
 	case RDMA_CM_EVENT_ROUTE_RESOLVED:
