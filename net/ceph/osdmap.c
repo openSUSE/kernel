@@ -318,7 +318,7 @@ static int decode_choose_arg(void **p, void *end, struct crush_choose_arg *arg)
 
 		arg->weight_set = kmalloc_array(arg->weight_set_size,
 						sizeof(*arg->weight_set),
-						GFP_NOIO);
+						GFP_NOIO | __GFP_ZERO);
 		if (!arg->weight_set)
 			return -ENOMEM;
 
