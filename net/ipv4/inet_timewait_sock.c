@@ -107,7 +107,7 @@ void __inet_twsk_hashdance(struct inet_timewait_sock *tw, struct sock *sk,
 	const struct inet_sock *inet = inet_sk(sk);
 	struct inet_bind_hashbucket *bhead;
 
-	icsk->unhashed_state = sk->sk_state;
+	icsk->icsk_inet.unhashed_state = sk->sk_state;
 
 	/* Step 1: Put TW into bind hash. Original socket stays there too.
 	   Note, that any socket with inet->num != 0 MUST be bound in
