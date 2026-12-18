@@ -167,6 +167,9 @@ struct inet_sock {
 				transparent:1,
 				mc_all:1,
 				nodefrag:1;
+#ifndef __GENKSYMS__
+	unsigned char		unhashed_state;
+#endif
 	int			mc_index;
 	__be32			mc_addr;
 	struct ip_mc_socklist __rcu	*mc_list;

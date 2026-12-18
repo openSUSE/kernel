@@ -439,7 +439,7 @@ void inet_unhash(struct sock *sk)
 	if (sk_unhashed(sk))
 		return;
 
-	inet_csk(sk)->unhashed_state = sk->sk_state;
+	inet_csk(sk)->icsk_inet.unhashed_state = sk->sk_state;
 
 	if (sk->sk_state == TCP_LISTEN)
 		lock = &hashinfo->listening_hash[inet_sk_listen_hashfn(sk)].lock;
@@ -468,7 +468,7 @@ int __inet_hash_connect(struct inet_timewait_death_row *death_row,
 	struct net *net = sock_net(sk);
 	int twrefcnt = 1;
 
-	if (unlikely(inet_csk(sk)->unhashed_state == TCP_LISTEN))
+	if (unlikely(inet_csk(sk)->icsk_inet.unhashed_state == TCP_LISTEN))
 		return -EINVAL;
 
 	if (!snum) {
