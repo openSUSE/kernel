@@ -5108,6 +5108,51 @@ out:
 }
 
 /*
+ * S1PIE and S1POE imply TCR2 and ATS1A, and S1POE also implies HPDS, but
+ * userspace can set them independently.
+ */
+static bool feat_s1pie(struct kvm *kvm)
+{
+	return (kvm_has_feat(kvm, ID_AA64MMFR3_EL1, S1PIE, IMP) &&
+		kvm_has_feat(kvm, ID_AA64MMFR3_EL1, TCRX, IMP) &&
+		kvm_has_feat(kvm, ID_AA64ISAR2_EL1, ATS1A, IMP));
+}
+
+static bool feat_s1poe(struct kvm *kvm)
+{
+	return (kvm_has_feat(kvm, ID_AA64MMFR3_EL1, S1POE, IMP) &&
+		kvm_has_feat(kvm, ID_AA64MMFR3_EL1, TCRX, IMP) &&
+		kvm_has_feat(kvm, ID_AA64ISAR2_EL1, ATS1A, IMP) &&
+		kvm_has_feat(kvm, ID_AA64MMFR1_EL1, HPDS, IMP));
+}
+
+static bool idreg_apply_deps(struct kvm *kvm)
+{
+	u64 val, res0 = 0;
+
+	if (!feat_s1pie(kvm))
+		res0 |= ID_AA64MMFR3_EL1_S1PIE;
+	if (!feat_s1poe(kvm))
+		res0 |= ID_AA64MMFR3_EL1_S1POE;
+
+	val = kvm_read_vm_id_reg(kvm, SYS_ID_AA64MMFR3_EL1);
+	kvm_set_vm_id_reg(kvm, SYS_ID_AA64MMFR3_EL1, val & ~res0);
+
+	return val != kvm_read_vm_id_reg(kvm, SYS_ID_AA64MMFR3_EL1);
+}
+
+static void kvm_idregs_enforce_dependencies(struct kvm *kvm)
+{
+	bool again;
+
+	do {
+		again = false;
+
+		again |= idreg_apply_deps(kvm);
+	} while (again);
+}
+
+/*
  * Perform last adjustments to the ID registers that are implied by the
  * configuration outside of the ID regs themselves, as well as any
  * initialisation that directly depend on these ID registers (such as
@@ -5120,6 +5165,9 @@ int kvm_finalize_sys_regs(struct kvm_vcpu *vcpu)
 	struct kvm *kvm = vcpu->kvm;
 
 	guard(mutex)(&kvm->arch.config_lock);
+
+	if (!kvm_vm_has_ran_once(kvm))
+		kvm_idregs_enforce_dependencies(kvm);
 
 	/*
 	 * This hacks into the ID registers, so only perform it when the
