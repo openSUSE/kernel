@@ -87,11 +87,34 @@ struct inet_bind_bucket {
 	__be32			fast_rcv_saddr;
 	unsigned short		fast_sk_family;
 	bool			fast_ipv6_only;
+#ifndef __GENKSYMS__	
 	unsigned char		fast_sk_reuse;
 	int			fast_bound_dev_if;
+#endif
 	struct hlist_node	node;
 	struct hlist_head	bhash2;
 };
+
+struct __orig_inet_bind_bucket {
+	possible_net_t		ib_net;
+	int			l3mdev;
+	unsigned short		port;
+	signed char		fastreuse;
+	signed char		fastreuseport;
+	kuid_t			fastuid;
+#if IS_ENABLED(CONFIG_IPV6)
+	struct in6_addr		fast_v6_rcv_saddr;
+#endif
+	__be32			fast_rcv_saddr;
+	unsigned short		fast_sk_family;
+	bool			fast_ipv6_only;
+	struct hlist_node	node;
+	struct hlist_head	bhash2;
+};
+
+suse_kabi_static_assert(sizeof(struct inet_bind_bucket) == sizeof(struct __orig_inet_bind_bucket));
+suse_kabi_static_assert(offsetof(struct inet_bind_bucket, node) ==
+                        offsetof(struct __orig_inet_bind_bucket, node));
 
 struct inet_bind2_bucket {
 	possible_net_t		ib_net;
