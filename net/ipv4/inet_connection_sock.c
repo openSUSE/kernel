@@ -611,6 +611,7 @@ struct sock *inet_csk_clone(struct sock *sk, const struct request_sock *req,
 	if (newsk != NULL) {
 		struct inet_connection_sock *newicsk = inet_csk(newsk);
 
+		newicsk->unhashed_state = 0;
 		newsk->sk_state = TCP_SYN_RECV;
 		newicsk->icsk_bind_hash = NULL;
 
@@ -668,8 +669,13 @@ int inet_csk_listen_start(struct sock *sk, const int nr_table_entries)
 {
 	struct inet_sock *inet = inet_sk(sk);
 	struct inet_connection_sock *icsk = inet_csk(sk);
-	int rc = reqsk_queue_alloc(&icsk->icsk_accept_queue, nr_table_entries);
+	int rc;
 
+	if (unlikely(icsk->unhashed_state &&
+		     icsk->unhashed_state != TCP_LISTEN))
+		return -EINVAL;
+
+	rc = reqsk_queue_alloc(&icsk->icsk_accept_queue, nr_table_entries);
 	if (rc != 0)
 		return rc;
 
