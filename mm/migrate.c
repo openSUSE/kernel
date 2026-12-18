@@ -277,6 +277,7 @@ static bool remove_migration_pte(struct folio *folio,
 		    try_to_map_unused_to_zeropage(&pvmw, folio, idx))
 			continue;
 
+		old_pte = ptep_get(pvmw.pte);
 		if (!folio_test_anon(folio) && !folio_test_hugetlb(folio) &&
 		    unlikely(folio_ref_count_over_limit(folio))) {
 			/* File contents remain available for a later fault. */
@@ -290,7 +291,6 @@ static bool remove_migration_pte(struct folio *folio,
 
 		folio_get(folio);
 		pte = mk_pte(new, READ_ONCE(vma->vm_page_prot));
-		old_pte = ptep_get(pvmw.pte);
 
 		entry = pte_to_swp_entry(old_pte);
 		if (!is_migration_entry_young(entry))
