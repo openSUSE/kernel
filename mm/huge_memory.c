@@ -395,7 +395,11 @@ static void __init huge_zero_shrinker_exit(void)
 
 struct folio *mm_get_huge_zero_folio(struct mm_struct *mm)
 {
-	if (mm_flags_test(MMF_HUGE_ZERO_FOLIO, mm))
+	/*
+	 * Paired with the full barrier of mm_flags_test_and_set().
+	 * The flag implies huge_zero_folio is visible.
+	 */
+	if (mm_flags_test_acquire(MMF_HUGE_ZERO_FOLIO, mm))
 		return READ_ONCE(huge_zero_folio);
 
 	if (!get_huge_zero_folio())
@@ -4166,6 +4170,12 @@ static int __folio_freeze_split_anon(struct folio *folio,
 		ret = unmap_folio(folio);
 		if (ret)
 			goto out_unlock;
+	} else if (do_lru && !folio_test_swapcache(folio)) {
+		/*
+		 * Splitting an unused folio is pointless, and after isolation
+		 * it might not be back on the LRU.
+		 */
+		return -EBUSY;
 	}
 
 	local_irq_disable();
