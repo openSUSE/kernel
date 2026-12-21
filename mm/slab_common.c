@@ -102,7 +102,7 @@ static bool kmem_cache_is_duplicate_name(const char *name)
 
 static int kmem_cache_sanity_check(const char *name, unsigned int size)
 {
-	if (!name || in_interrupt() || size > KMALLOC_MAX_SIZE) {
+	if (!name || in_interrupt() || !size || size > KMALLOC_MAX_SIZE) {
 		pr_err("kmem_cache_create(%s) integrity check failed\n", name);
 		return -EINVAL;
 	}
@@ -1103,7 +1103,7 @@ int cache_random_seq_create(struct kmem_cache *cachep, unsigned int count,
 	if (count < 2 || cachep->random_seq)
 		return 0;
 
-	cachep->random_seq = kcalloc(count, sizeof(unsigned int), gfp);
+	cachep->random_seq = kzalloc_objs(unsigned int, count, gfp);
 	if (!cachep->random_seq)
 		return -ENOMEM;
 

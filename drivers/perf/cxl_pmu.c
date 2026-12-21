@@ -111,6 +111,7 @@ struct cxl_pmu_info {
 	struct hlist_node node;
 	bool filter_hdm;
 	bool filter_crb;
+	int msi_vec;
 	int irq;
 	/* Set between pmu_enable() and pmu_disable(), read by the IRQ handler */
 	bool enabled;
@@ -161,9 +162,9 @@ static int cxl_pmu_parse_caps(struct device *dev, struct cxl_pmu_info *info)
 	info->filter_crb = FIELD_GET(CXL_PMU_CAP_FILTERS_SUP_MSK, val) &
 		CXL_PMU_FILTER_CHAN_RANK_BANK;
 	if (FIELD_GET(CXL_PMU_CAP_INT, val))
-		info->irq = FIELD_GET(CXL_PMU_CAP_MSI_N_MSK, val);
+		info->msi_vec = FIELD_GET(CXL_PMU_CAP_MSI_N_MSK, val);
 	else
-		info->irq = -1;
+		info->msi_vec = -1;
 
 	/* First handle fixed function counters; note if configurable counters found */
 	for (i = 0; i < info->num_counters; i++) {
@@ -186,7 +187,7 @@ static int cxl_pmu_parse_caps(struct device *dev, struct cxl_pmu_info *info)
 		group_idx = FIELD_GET(CXL_PMU_COUNTER_CFG_EVENT_GRP_ID_IDX_MSK, val);
 		events_msk = FIELD_GET(CXL_PMU_COUNTER_CFG_EVENTS_MSK, val);
 		eval = readq(base + CXL_PMU_EVENT_CAP_REG(group_idx));
-		pmu_ev = devm_kzalloc(dev, sizeof(*pmu_ev), GFP_KERNEL);
+		pmu_ev = devm_kzalloc_obj(dev, *pmu_ev);
 		if (!pmu_ev)
 			return -ENOMEM;
 
@@ -210,7 +211,7 @@ static int cxl_pmu_parse_caps(struct device *dev, struct cxl_pmu_info *info)
 		/* Walk event capabilities unused by fixed counters */
 		for_each_clear_bit(j, &fixed_counter_event_cap_bm,
 				   info->num_event_capabilities) {
-			pmu_ev = devm_kzalloc(dev, sizeof(*pmu_ev), GFP_KERNEL);
+			pmu_ev = devm_kzalloc_obj(dev, *pmu_ev);
 			if (!pmu_ev)
 				return -ENOMEM;
 
@@ -227,11 +228,11 @@ static int cxl_pmu_parse_caps(struct device *dev, struct cxl_pmu_info *info)
 }
 
 #define CXL_PMU_FORMAT_ATTR(_name, _format)\
-	(&((struct dev_ext_attribute[]) {					\
-		{								\
-			.attr = __ATTR(_name, 0444, device_show_string, NULL),	\
-			.var = (void *)_format					\
-		}								\
+	(&((struct dev_ext_attribute[]) {						\
+		{									\
+			.attr = __DEVICE_ATTR(_name, 0444, device_show_string, NULL),	\
+			.var = (void *)_format						\
+		}									\
 		})[0].attr.attr)
 
 enum {
@@ -977,7 +978,7 @@ static int cxl_pmu_probe(struct device *dev)
 	char *dev_name;
 	int rc, irq;
 
-	info = devm_kzalloc(dev, sizeof(*info), GFP_KERNEL);
+	info = devm_kzalloc_obj(dev, *info);
 	if (!info)
 		return -ENOMEM;
 
@@ -992,8 +993,8 @@ static int cxl_pmu_probe(struct device *dev)
 	if (rc)
 		return rc;
 
-	info->hw_events = devm_kcalloc(dev, info->num_counters,
-				       sizeof(*info->hw_events), GFP_KERNEL);
+	info->hw_events = devm_kzalloc_objs(dev, *info->hw_events,
+					    info->num_counters);
 	if (!info->hw_events)
 		return -ENOMEM;
 
@@ -1023,10 +1024,10 @@ static int cxl_pmu_probe(struct device *dev)
 		.capabilities = PERF_PMU_CAP_NO_EXCLUDE,
 	};
 
-	if (info->irq < 0)
+	if (info->msi_vec < 0)
 		return -EINVAL;
 
-	rc = pci_irq_vector(pdev, info->irq);
+	rc = pci_irq_vector(pdev, info->msi_vec);
 	if (rc < 0)
 		return rc;
 	irq = rc;

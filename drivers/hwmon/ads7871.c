@@ -191,7 +191,7 @@ static int ads7871_probe(struct spi_device *spi)
 	if (ret)
 		return ret;
 
-	pdata = devm_kzalloc(dev, sizeof(*pdata), GFP_KERNEL);
+	pdata = devm_kzalloc_obj(dev, *pdata);
 	if (!pdata)
 		return -ENOMEM;
 

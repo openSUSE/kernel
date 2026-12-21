@@ -600,30 +600,6 @@ static int stm32_gpio_domain_translate(struct irq_domain *d,
 	return 0;
 }
 
-static int stm32_gpio_domain_activate(struct irq_domain *d,
-				      struct irq_data *irq_data, bool reserve)
-{
-	struct stm32_gpio_bank *bank = d->host_data;
-	struct stm32_pinctrl *pctl = dev_get_drvdata(bank->gpio_chip.parent);
-	int ret = 0;
-
-	if (pctl->hwlock) {
-		ret = hwspin_lock_timeout_in_atomic(pctl->hwlock,
-						    HWSPNLCK_TIMEOUT_MS);
-		if (ret) {
-			dev_err(pctl->dev, "Can't get hwspinlock\n");
-			return ret;
-		}
-	}
-
-	regmap_field_write(pctl->irqmux[irq_data->hwirq], bank->bank_ioport_nr);
-
-	if (pctl->hwlock)
-		hwspin_unlock_in_atomic(pctl->hwlock);
-
-	return ret;
-}
-
 static int stm32_gpio_domain_alloc(struct irq_domain *d,
 				   unsigned int virq,
 				   unsigned int nr_irqs, void *data)
@@ -645,10 +621,27 @@ static int stm32_gpio_domain_alloc(struct irq_domain *d,
 	if (pctl->irqmux_map & BIT(hwirq)) {
 		dev_err(pctl->dev, "irq line %ld already requested.\n", hwirq);
 		ret = -EBUSY;
-	} else {
-		pctl->irqmux_map |= BIT(hwirq);
+		goto unlock;
 	}
 
+	pctl->irqmux_map |= BIT(hwirq);
+
+	if (pctl->hwlock) {
+		ret = hwspin_lock_timeout_in_atomic(pctl->hwlock,
+						    HWSPNLCK_TIMEOUT_MS);
+		if (ret) {
+			dev_err(pctl->dev, "Can't get hwspinlock\n");
+			pctl->irqmux_map &= ~BIT(hwirq);
+			goto unlock;
+		}
+	}
+
+	regmap_field_write(pctl->irqmux[hwirq], bank->bank_ioport_nr);
+
+	if (pctl->hwlock)
+		hwspin_unlock_in_atomic(pctl->hwlock);
+
+unlock:
 	spin_unlock_irqrestore(&pctl->irqmux_lock, flags);
 	if (ret)
 		return ret;
@@ -683,7 +676,6 @@ static const struct irq_domain_ops stm32_gpio_domain_ops = {
 	.translate	= stm32_gpio_domain_translate,
 	.alloc		= stm32_gpio_domain_alloc,
 	.free		= stm32_gpio_domain_free,
-	.activate	= stm32_gpio_domain_activate,
 };
 
 /* Pinctrl functions */
@@ -1812,14 +1804,14 @@ static int stm32_pctrl_build_state(struct platform_device *pdev)
 	pctl->ngroups = pctl->npins;
 
 	/* Allocate groups */
-	pctl->groups = devm_kcalloc(&pdev->dev, pctl->ngroups,
-				    sizeof(*pctl->groups), GFP_KERNEL);
+	pctl->groups = devm_kzalloc_objs(&pdev->dev, *pctl->groups,
+					 pctl->ngroups);
 	if (!pctl->groups)
 		return -ENOMEM;
 
 	/* We assume that one pin is one group, use pin name as group name. */
-	pctl->grp_names = devm_kcalloc(&pdev->dev, pctl->ngroups,
-				       sizeof(*pctl->grp_names), GFP_KERNEL);
+	pctl->grp_names = devm_kzalloc_objs(&pdev->dev, *pctl->grp_names,
+					    pctl->ngroups);
 	if (!pctl->grp_names)
 		return -ENOMEM;
 
@@ -1871,7 +1863,7 @@ int stm32_pctl_probe(struct platform_device *pdev)
 	if (!match_data)
 		return -EINVAL;
 
-	pctl = devm_kzalloc(dev, sizeof(*pctl), GFP_KERNEL);
+	pctl = devm_kzalloc_obj(dev, *pctl);
 	if (!pctl)
 		return -ENOMEM;
 
@@ -1902,8 +1894,8 @@ int stm32_pctl_probe(struct platform_device *pdev)
 	if (!device_property_read_u32(dev, "st,package", &pctl->pkg))
 		dev_dbg(pctl->dev, "package detected: %x\n", pctl->pkg);
 
-	pctl->pins = devm_kcalloc(pctl->dev, pctl->match_data->npins,
-				  sizeof(*pctl->pins), GFP_KERNEL);
+	pctl->pins = devm_kzalloc_objs(pctl->dev, *pctl->pins,
+				       pctl->match_data->npins);
 	if (!pctl->pins)
 		return -ENOMEM;
 
@@ -1923,8 +1915,7 @@ int stm32_pctl_probe(struct platform_device *pdev)
 			return ret;
 	}
 
-	pins = devm_kcalloc(&pdev->dev, pctl->npins, sizeof(*pins),
-			    GFP_KERNEL);
+	pins = devm_kzalloc_objs(&pdev->dev, *pins, pctl->npins);
 	if (!pins)
 		return -ENOMEM;
 
@@ -1956,13 +1947,11 @@ int stm32_pctl_probe(struct platform_device *pdev)
 		dev_err(dev, "at least one GPIO bank is required\n");
 		return -EINVAL;
 	}
-	pctl->banks = devm_kcalloc(dev, banks, sizeof(*pctl->banks),
-			GFP_KERNEL);
+	pctl->banks = devm_kzalloc_objs(dev, *pctl->banks, banks);
 	if (!pctl->banks)
 		return -ENOMEM;
 
-	pctl->clks = devm_kcalloc(dev, banks, sizeof(*pctl->clks),
-				  GFP_KERNEL);
+	pctl->clks = devm_kzalloc_objs(dev, *pctl->clks, banks);
 	if (!pctl->clks)
 		return -ENOMEM;
 

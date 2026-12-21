@@ -457,8 +457,8 @@ static struct aic32x4_clkdesc aic32x4_clkdesc_array[] = {
 static struct clk *aic32x4_register_clk(struct device *dev,
 					struct aic32x4_clkdesc *desc)
 {
-	struct clk_init_data init;
 	struct clk_aic32x4 *priv;
+	struct clk_init_data init = {};
 	const char *devname = dev_name(dev);
 
 	init.ops = desc->ops;
@@ -467,7 +467,7 @@ static struct clk *aic32x4_register_clk(struct device *dev,
 	init.num_parents = desc->num_parents;
 	init.flags = 0;
 
-	priv = devm_kzalloc(dev, sizeof(struct clk_aic32x4), GFP_KERNEL);
+	priv = devm_kzalloc_obj(dev, struct clk_aic32x4);
 	if (!priv)
 		return ERR_PTR(-ENOMEM);
 

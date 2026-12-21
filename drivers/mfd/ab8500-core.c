@@ -125,7 +125,7 @@ static u8 turn_on_stat_set;
 
 /*
  * Map interrupt numbers to the LATCH and MASK register offsets, Interrupt
- * numbers are indexed into this array with (num / 8). The interupts are
+ * numbers are indexed into this array with (num / 8). The interrupts are
  * defined in linux/mfd/ab8500.h
  *
  * This is one off from the register names, i.e. AB8500_IT_MASK1_REG is at
@@ -1025,7 +1025,7 @@ static int ab8500_probe(struct platform_device *pdev)
 	int irq;
 	u8 value;
 
-	ab8500 = devm_kzalloc(&pdev->dev, sizeof(*ab8500), GFP_KERNEL);
+	ab8500 = devm_kzalloc_obj(&pdev->dev, *ab8500);
 	if (!ab8500)
 		return -ENOMEM;
 

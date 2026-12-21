@@ -42,7 +42,7 @@ EXPORT_TRACEPOINT_SYMBOL_GPL(geni_se_regs);
  *
  * GENI based QUP is a highly-flexible and programmable module for supporting
  * a wide range of serial interfaces like UART, SPI, I2C, I3C, etc. A single
- * QUP module can provide upto 8 serial interfaces, using its internal
+ * QUP module can provide up to 8 serial interfaces, using its internal
  * serial engines. The actual configuration is determined by the target
  * platform configuration. The protocol supported by each interface is
  * determined by the firmware loaded to the serial engine. Each SE consists
@@ -698,9 +698,8 @@ int geni_se_clk_tbl_get(struct geni_se *se, unsigned long **tbl)
 		return se->num_clk_levels;
 	}
 
-	se->clk_perf_tbl = devm_kcalloc(se->dev, MAX_CLK_PERF_LEVEL,
-					sizeof(*se->clk_perf_tbl),
-					GFP_KERNEL);
+	se->clk_perf_tbl = devm_kzalloc_objs(se->dev, *se->clk_perf_tbl,
+					     MAX_CLK_PERF_LEVEL);
 	if (!se->clk_perf_tbl)
 		return -ENOMEM;
 
@@ -924,7 +923,7 @@ void geni_se_rx_dma_unprep(struct geni_se *se, dma_addr_t iova, size_t len)
 }
 EXPORT_SYMBOL_GPL(geni_se_rx_dma_unprep);
 
-int geni_icc_get(struct geni_se *se, const char *icc_ddr)
+int geni_icc_get(struct geni_se *se)
 {
 	struct geni_icc_path *icc_paths = se->icc_paths;
 
@@ -1221,7 +1220,7 @@ int geni_se_resources_init(struct geni_se *se)
 
 	se->has_opp = (ret == 0);
 
-	ret = geni_icc_get(se, "qup-memory");
+	ret = geni_icc_get(se);
 	if (ret)
 		return ret;
 
@@ -1618,7 +1617,7 @@ static int geni_se_probe(struct platform_device *pdev)
 	const struct geni_se_desc *desc;
 	int ret;
 
-	wrapper = devm_kzalloc(dev, sizeof(*wrapper), GFP_KERNEL);
+	wrapper = devm_kzalloc_obj(dev, *wrapper);
 	if (!wrapper)
 		return -ENOMEM;
 

@@ -22,6 +22,7 @@
 #include "midi.h"
 #include "control.h"
 #include "input.h"
+#include "lcd.h"
 
 MODULE_AUTHOR("Daniel Mack <daniel@caiaq.de>");
 MODULE_DESCRIPTION("caiaq USB audio");
@@ -388,16 +389,22 @@ static int setup_card(struct snd_usb_caiaqdev *cdev)
 	}
 #endif
 
-	/* finally, register the card and all its sub-instances */
-	ret = snd_card_register(cdev->chip.card);
+	ret = snd_usb_caiaq_lcd_init(cdev);
 	if (ret < 0) {
-		dev_err(dev, "snd_card_register() returned %d\n", ret);
+		dev_err(dev, "Unable to set up LCD (ret=%d)\n", ret);
 		return ret;
 	}
 
 	ret = snd_usb_caiaq_control_init(cdev);
 	if (ret < 0) {
 		dev_err(dev, "Unable to set up control system (ret=%d)\n", ret);
+		return ret;
+	}
+
+	/* finally, register the card and all its sub-instances */
+	ret = snd_card_register(cdev->chip.card);
+	if (ret < 0) {
+		dev_err(dev, "snd_card_register() returned %d\n", ret);
 		return ret;
 	}
 

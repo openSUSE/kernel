@@ -2886,7 +2886,7 @@ static int x2000_ssi1_ce_c_pins[] = { 0x49, };
 static int x2000_ssi1_ce_d_pins[] = { 0x76, };
 static int x2000_ssi1_ce_e_pins[] = { 0x95, };
 static int x2000_mmc0_1bit_pins[] = { 0x71, 0x72, 0x73, };
-static int x2000_mmc0_4bit_pins[] = { 0x74, 0x75, 0x75, };
+static int x2000_mmc0_4bit_pins[] = { 0x74, 0x75, 0x76, };
 static int x2000_mmc0_8bit_pins[] = { 0x77, 0x78, 0x79, 0x7a, };
 static int x2000_mmc1_1bit_pins[] = { 0x68, 0x69, 0x6a, };
 static int x2000_mmc1_4bit_pins[] = { 0x6b, 0x6c, 0x6d, };
@@ -4429,7 +4429,7 @@ static int __init ingenic_gpio_probe(struct ingenic_pinctrl *jzpc,
 		return err;
 	}
 
-	jzgc = devm_kzalloc(dev, sizeof(*jzgc), GFP_KERNEL);
+	jzgc = devm_kzalloc_obj(dev, *jzgc);
 	if (!jzgc)
 		return -ENOMEM;
 
@@ -4472,8 +4472,7 @@ static int __init ingenic_gpio_probe(struct ingenic_pinctrl *jzpc,
 	gpio_irq_chip_set_chip(girq, &ingenic_gpio_irqchip);
 	girq->parent_handler = ingenic_gpio_irq_handler;
 	girq->num_parents = 1;
-	girq->parents = devm_kcalloc(dev, 1, sizeof(*girq->parents),
-				     GFP_KERNEL);
+	girq->parents = devm_kzalloc_objs(dev, *girq->parents, 1);
 	if (!girq->parents)
 		return -ENOMEM;
 
@@ -4506,7 +4505,7 @@ static int __init ingenic_pinctrl_probe(struct platform_device *pdev)
 		return -EINVAL;
 	}
 
-	jzpc = devm_kzalloc(dev, sizeof(*jzpc), GFP_KERNEL);
+	jzpc = devm_kzalloc_obj(dev, *jzpc);
 	if (!jzpc)
 		return -ENOMEM;
 
@@ -4531,7 +4530,7 @@ static int __init ingenic_pinctrl_probe(struct platform_device *pdev)
 	jzpc->dev = dev;
 	jzpc->info = chip_info;
 
-	pctl_desc = devm_kzalloc(&pdev->dev, sizeof(*pctl_desc), GFP_KERNEL);
+	pctl_desc = devm_kzalloc_obj(&pdev->dev, *pctl_desc);
 	if (!pctl_desc)
 		return -ENOMEM;
 
@@ -4542,8 +4541,9 @@ static int __init ingenic_pinctrl_probe(struct platform_device *pdev)
 	pctl_desc->pmxops = &ingenic_pmxops;
 	pctl_desc->confops = &ingenic_confops;
 	pctl_desc->npins = chip_info->num_chips * PINS_PER_GPIO_CHIP;
-	pctl_desc->pins = jzpc->pdesc = devm_kcalloc(&pdev->dev,
-			pctl_desc->npins, sizeof(*jzpc->pdesc), GFP_KERNEL);
+	pctl_desc->pins = jzpc->pdesc = devm_kzalloc_objs(&pdev->dev,
+							  *jzpc->pdesc,
+							  pctl_desc->npins);
 	if (!jzpc->pdesc)
 		return -ENOMEM;
 

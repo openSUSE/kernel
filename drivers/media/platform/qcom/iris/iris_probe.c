@@ -167,7 +167,7 @@ static int iris_reserve_iova_region(struct device *dev, struct dma_iova_state **
 	unsigned int count = 0;
 	int ret = -ENOMEM;
 
-	state = devm_kcalloc(dev, BITS_PER_TYPE(dma_addr_t) + 1, sizeof(*state), GFP_KERNEL);
+	state = devm_kzalloc_objs(dev, *state, BITS_PER_TYPE(dma_addr_t) + 1);
 	if (!state)
 		return ret;
 
@@ -281,7 +281,7 @@ static int iris_probe(struct platform_device *pdev)
 	u64 dma_mask;
 	int ret;
 
-	core = devm_kzalloc(&pdev->dev, sizeof(*core), GFP_KERNEL);
+	core = devm_kzalloc_obj(&pdev->dev, *core);
 	if (!core)
 		return -ENOMEM;
 	core->dev = dev;
@@ -306,8 +306,6 @@ static int iris_probe(struct platform_device *pdev)
 		return core->irq;
 
 	core->iris_platform_data = of_device_get_match_data(core->dev);
-	core->iris_firmware_desc = core->iris_platform_data->firmware_desc;
-	core->iris_firmware_data = core->iris_firmware_desc->firmware_data;
 
 	core->ubwc_cfg = qcom_ubwc_config_get_data();
 	if (IS_ERR(core->ubwc_cfg))
@@ -330,8 +328,6 @@ static int iris_probe(struct platform_device *pdev)
 				       IRIS_NP_RESERVE_IOVA_SIZE);
 	if (ret)
 		return ret;
-
-	iris_session_init_caps(core);
 
 	ret = v4l2_device_register(dev, &core->v4l2_dev);
 	if (ret)
@@ -425,6 +421,10 @@ static const struct of_device_id iris_dt_match[] = {
 	{
 		.compatible = "qcom,milos-iris",
 		.data = &milos_data,
+	},
+	{
+		.compatible = "qcom,qcm2290-venus",
+		.data = &qcm2290_data,
 	},
 	{
 		.compatible = "qcom,qcs8300-iris",

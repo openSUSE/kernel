@@ -1385,7 +1385,7 @@ void mgmt_advertising_removed(struct sock *sk, struct hci_dev *hdev,
 static void cancel_adv_timeout(struct hci_dev *hdev)
 {
 	if (hdev->adv_instance_timeout) {
-		hdev->adv_instance_timeout = 0;
+		hdev->adv_instance_timeout = false;
 		cancel_delayed_work(&hdev->adv_instance_expire);
 	}
 }
@@ -11177,7 +11177,7 @@ void mgmt_security_level_changed(struct hci_conn *conn)
 		return;
 
 	tlv_len = 2 * (sizeof(*tlv) + sizeof(__u8));
-	ev = kzalloc_flex(*ev, tlv_data, tlv_len, GFP_KERNEL);
+	ev = kzalloc_flex(*ev, tlv_data, tlv_len);
 	if (!ev)
 		return;
 

@@ -40,6 +40,7 @@ ext4_double_down_write_data_sem(struct inode *first, struct inode *second)
 		down_write_nested(&EXT4_I(first)->i_data_sem, I_DATA_SEM_OTHER);
 	}
 }
+EXPORT_SYMBOL_FOR_EXT4_TEST(ext4_double_down_write_data_sem);
 
 /**
  * ext4_double_up_write_data_sem - Release two inodes' write lock of i_data_sem
@@ -55,6 +56,7 @@ ext4_double_up_write_data_sem(struct inode *orig_inode,
 	up_write(&EXT4_I(orig_inode)->i_data_sem);
 	up_write(&EXT4_I(donor_inode)->i_data_sem);
 }
+EXPORT_SYMBOL_FOR_EXT4_TEST(ext4_double_up_write_data_sem);
 
 /* Grab and lock folio on both @inode1 and @inode2 by inode order. */
 static int mext_folio_double_lock(struct inode *inode1, struct inode *inode2,
@@ -476,6 +478,17 @@ static int mext_check_validity(struct inode *orig_inode,
 		return -EOPNOTSUPP;
 	}
 
+	/*
+	 * TODO: support online defrag for inodes that use the buffered
+	 * I/O iomap path.
+	 */
+	if (ext4_inode_buffered_iomap(orig_inode) ||
+	    ext4_inode_buffered_iomap(donor_inode)) {
+		ext4_msg(sb, KERN_ERR,
+			 "Online defrag not supported for inode with iomap buffered IO path");
+		return -EOPNOTSUPP;
+	}
+
 	if (donor_inode->i_mode & (S_ISUID|S_ISGID)) {
 		ext4_debug("ext4 move extent: suid or sgid is set to donor file [ino:orig %llu, donor %llu]\n",
 			   orig_inode->i_ino, donor_inode->i_ino);
@@ -656,3 +669,23 @@ out:
 	unlock_two_nondirectories(orig_inode, donor_inode);
 	return ret;
 }
+EXPORT_SYMBOL_FOR_EXT4_TEST(ext4_move_extents);
+
+#if IS_ENABLED(CONFIG_EXT4_KUNIT_TESTS)
+int ext4_mext_check_validity_test(struct inode *orig_inode,
+				  struct inode *donor_inode)
+{
+	return mext_check_validity(orig_inode, donor_inode);
+}
+EXPORT_SYMBOL_FOR_EXT4_TEST(ext4_mext_check_validity_test);
+
+int ext4_mext_check_adjust_range_test(struct inode *orig_inode,
+				      struct inode *donor_inode,
+				      __u64 orig_start, __u64 donor_start,
+				      __u64 *len)
+{
+	return mext_check_adjust_range(orig_inode, donor_inode, orig_start,
+				       donor_start, len);
+}
+EXPORT_SYMBOL_FOR_EXT4_TEST(ext4_mext_check_adjust_range_test);
+#endif

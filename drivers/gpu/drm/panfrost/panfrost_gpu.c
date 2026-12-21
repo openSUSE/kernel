@@ -241,6 +241,9 @@ static const struct panfrost_model gpu_models[] = {
 	/* MediaTek MT8188 Mali-G57 MC3 */
 	GPU_MODEL(g57, 0x9093,
 		GPU_REV(g57, 0, 0)),
+
+	GPU_MODEL(g68, 0x9004,
+		  GPU_REV(g68, 1, 0), GPU_REV(g68, 1, 1)),
 	{0},
 };
 

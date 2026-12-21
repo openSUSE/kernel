@@ -390,19 +390,15 @@ int mt8195_afe_init_clock(struct mtk_base_afe *afe)
 	mt8195_audsys_clk_register(afe);
 
 	afe_priv->clk =
-		devm_kcalloc(afe->dev, MT8195_CLK_NUM, sizeof(*afe_priv->clk),
-			     GFP_KERNEL);
+		devm_kzalloc_objs(afe->dev, *afe_priv->clk, MT8195_CLK_NUM);
 	if (!afe_priv->clk)
 		return -ENOMEM;
 
 	for (i = 0; i < MT8195_CLK_NUM; i++) {
 		afe_priv->clk[i] = devm_clk_get(afe->dev, aud_clks[i]);
-		if (IS_ERR(afe_priv->clk[i])) {
-			dev_dbg(afe->dev, "%s(), devm_clk_get %s fail, ret %ld\n",
-				__func__, aud_clks[i],
-				PTR_ERR(afe_priv->clk[i]));
-			return PTR_ERR(afe_priv->clk[i]);
-		}
+		if (IS_ERR(afe_priv->clk[i]))
+			return dev_err_probe(afe->dev, PTR_ERR(afe_priv->clk[i]),
+					     "failed to get clock %s\n", aud_clks[i]);
 	}
 
 	/* initial tuner */

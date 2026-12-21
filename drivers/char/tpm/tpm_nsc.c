@@ -270,12 +270,12 @@ static void tpm_nsc_remove(struct device *dev)
 	release_region(priv->base, 2);
 }
 
-static SIMPLE_DEV_PM_OPS(tpm_nsc_pm, tpm_pm_suspend, tpm_pm_resume);
+static DEFINE_SIMPLE_DEV_PM_OPS(tpm_nsc_pm, tpm_pm_suspend, tpm_pm_resume);
 
 static struct platform_driver nsc_drv = {
 	.driver          = {
 		.name    = "tpm_nsc",
-		.pm      = &tpm_nsc_pm,
+		.pm      = pm_sleep_ptr(&tpm_nsc_pm),
 	},
 };
 
@@ -331,7 +331,7 @@ static int __init init_nsc(void)
 	if ((rc = platform_device_add(pdev)) < 0)
 		goto err_put_dev;
 
-	priv = devm_kzalloc(&pdev->dev, sizeof(*priv), GFP_KERNEL);
+	priv = devm_kzalloc_obj(&pdev->dev, *priv);
 	if (!priv) {
 		rc = -ENOMEM;
 		goto err_del_dev;

@@ -736,6 +736,7 @@ static int stm32_csi_enum_mbus_code(struct v4l2_subdev *sd,
 }
 
 static int stm32_csi_set_pad_format(struct v4l2_subdev *sd,
+				    const struct v4l2_subdev_client_info *ci,
 				    struct v4l2_subdev_state *state,
 				    struct v4l2_subdev_format *format)
 {
@@ -983,7 +984,7 @@ static int stm32_csi_probe(struct platform_device *pdev)
 	struct reset_control *rstc;
 	int ret;
 
-	csidev = devm_kzalloc(&pdev->dev, sizeof(*csidev), GFP_KERNEL);
+	csidev = devm_kzalloc_obj(&pdev->dev, *csidev);
 	if (!csidev)
 		return -ENOMEM;
 

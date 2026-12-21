@@ -2126,6 +2126,7 @@ static int ov8856_power_off(struct device *dev)
 }
 
 static int ov8856_set_format(struct v4l2_subdev *sd,
+			     const struct v4l2_subdev_client_info *ci,
 			     struct v4l2_subdev_state *sd_state,
 			     struct v4l2_subdev_format *fmt)
 {
@@ -2375,7 +2376,7 @@ static int ov8856_probe(struct i2c_client *client)
 	int ret;
 	bool full_power;
 
-	ov8856 = devm_kzalloc(&client->dev, sizeof(*ov8856), GFP_KERNEL);
+	ov8856 = devm_kzalloc_obj(&client->dev, *ov8856);
 	if (!ov8856)
 		return -ENOMEM;
 

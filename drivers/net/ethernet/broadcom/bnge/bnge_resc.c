@@ -383,7 +383,7 @@ int bnge_alloc_irqs(struct bnge_dev *bd)
 	irqs_demand = pci_alloc_irq_vectors(bd->pdev, min, irqs_demand,
 					    PCI_IRQ_MSIX);
 	aux_msix = bnge_aux_get_msix(bd);
-	if (irqs_demand < 0 || irqs_demand < aux_msix) {
+	if (irqs_demand < 0 || irqs_demand < aux_msix + min) {
 		rc = -ENODEV;
 		goto err_free_irqs;
 	}
@@ -575,7 +575,7 @@ static int bnge_alloc_rss_indir_tbl(struct bnge_dev *bd)
 
 	bd->rss_indir_tbl_entries = entries;
 	bd->rss_indir_tbl =
-		kmalloc_array(entries, sizeof(*bd->rss_indir_tbl), GFP_KERNEL);
+		kmalloc_objs(*bd->rss_indir_tbl, entries);
 	if (!bd->rss_indir_tbl)
 		return -ENOMEM;
 

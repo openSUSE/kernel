@@ -857,10 +857,7 @@ npc_cn20k_enable_mcam_entry(struct rvu *rvu, int blkaddr,
 	}
 
 update_en_map:
-	if (enable)
-		set_bit(index, npc_priv->en_map);
-	else
-		clear_bit(index, npc_priv->en_map);
+	assign_bit(index, npc_priv->en_map, enable);
 
 	return 0;
 }
@@ -1005,7 +1002,8 @@ static void npc_cn20k_config_kw_x2(struct rvu *rvu, struct npc_mcam *mcam,
 	 * req_kw_type will be x2, and kw_type will be x4.
 	 * So in the case ignore kw bits in mcam.
 	 */
-	if (kw_type == NPC_MCAM_KEY_X4 && req_kw_type == NPC_MCAM_KEY_X2) {
+	if (kw_type == NPC_MCAM_KEY_X4 && req_kw_type == NPC_MCAM_KEY_X2 &&
+	    bank == 0) {
 		kw_type = 0;
 		kw_type_mask = 0;
 	}
@@ -2298,7 +2296,7 @@ process:
 	/* 'save' array stores available indexes temporarily before
 	 * marking it as allocated
 	 */
-	save = kcalloc(count, sizeof(u16), GFP_KERNEL);
+	save = kzalloc_objs(u16, count);
 	if (!save) {
 		rc = -ENOMEM;
 		goto err1;
@@ -3405,8 +3403,7 @@ static int npc_create_srch_order(int cnt)
 {
 	int val = 0;
 
-	subbank_srch_order = kcalloc(cnt, sizeof(u32),
-				     GFP_KERNEL);
+	subbank_srch_order = kzalloc_objs(u32, cnt);
 	if (!subbank_srch_order)
 		return -ENOMEM;
 
@@ -3872,7 +3869,7 @@ static int npc_defrag_process(struct rvu *rvu, struct list_head *lh)
 		/* Allocate an array to store newly allocated
 		 * free slots (mcam indexes)
 		 */
-		save = kcalloc(cnt, sizeof(*save), GFP_KERNEL);
+		save = kzalloc_objs(*save, cnt);
 		if (!save) {
 			rc = -ENOMEM;
 			goto err;
@@ -4097,9 +4094,8 @@ int npc_cn20k_defrag(struct rvu *rvu)
 		node[i].idx = i;
 		node[i].key_type = sb->key_type;
 		node[i].free_cnt = sb->free_cnt;
-		node[i].vidx = kcalloc(npc_priv->subbank_depth * 2,
-				       sizeof(*node[i].vidx),
-				       GFP_KERNEL);
+		node[i].vidx = kzalloc_objs(*node[i].vidx,
+					    npc_priv->subbank_depth * 2);
 		if (!node[i].vidx) {
 			rc = -ENOMEM;
 			goto free_vidx;

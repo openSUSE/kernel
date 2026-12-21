@@ -218,6 +218,16 @@ static bool ti_sci_pm_pd_is_on(struct ti_sci_genpd_provider *pd_provider,
 	return is_on;
 }
 
+static void ti_sci_pm_remove_domain(void *data)
+{
+	pm_genpd_remove(data);
+}
+
+static void ti_sci_pm_domain_remove(struct platform_device *pdev)
+{
+	of_genpd_del_provider(pdev->dev.of_node);
+}
+
 static int ti_sci_pm_domain_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -226,9 +236,9 @@ static int ti_sci_pm_domain_probe(struct platform_device *pdev)
 	struct device_node *np __free(device_node) = NULL;
 	struct of_phandle_args args;
 	u32 max_id = 0;
-	int index;
+	int index, ret;
 
-	pd_provider = devm_kzalloc(dev, sizeof(*pd_provider), GFP_KERNEL);
+	pd_provider = devm_kzalloc_obj(dev, *pd_provider);
 	if (!pd_provider)
 		return -ENOMEM;
 
@@ -261,7 +271,7 @@ static int ti_sci_pm_domain_probe(struct platform_device *pdev)
 					}
 				}
 
-				pd = devm_kzalloc(dev, sizeof(*pd), GFP_KERNEL);
+				pd = devm_kzalloc_obj(dev, *pd);
 				if (!pd)
 					return -ENOMEM;
 
@@ -287,7 +297,14 @@ static int ti_sci_pm_domain_probe(struct platform_device *pdev)
 				is_on = ti_sci_pm_pd_is_on(pd_provider,
 							   pd->idx);
 
-				pm_genpd_init(&pd->pd, NULL, !is_on);
+				ret = pm_genpd_init(&pd->pd, NULL, !is_on);
+				if (ret)
+					return ret;
+
+				ret = devm_add_action_or_reset(dev, ti_sci_pm_remove_domain,
+							       &pd->pd);
+				if (ret)
+					return ret;
 
 				list_add(&pd->node, &pd_provider->pd_list);
 			} else {
@@ -299,9 +316,7 @@ static int ti_sci_pm_domain_probe(struct platform_device *pdev)
 	}
 
 	pd_provider->data.domains =
-		devm_kcalloc(dev, max_id + 1,
-			     sizeof(*pd_provider->data.domains),
-			     GFP_KERNEL);
+		devm_kzalloc_objs(dev, *pd_provider->data.domains, max_id + 1);
 	if (!pd_provider->data.domains)
 		return -ENOMEM;
 
@@ -316,6 +331,7 @@ static int ti_sci_pm_domain_probe(struct platform_device *pdev)
 
 static struct platform_driver ti_sci_pm_domains_driver = {
 	.probe = ti_sci_pm_domain_probe,
+	.remove = ti_sci_pm_domain_remove,
 	.driver = {
 		.name = "ti_sci_pm_domains",
 		.of_match_table = ti_sci_pm_domain_matches,

@@ -944,10 +944,6 @@ int aspeed_gpio_copro_grab_gpio(struct gpio_desc *desc,
 	if (!aspeed_gpio_support_copro(gpio))
 		return -EOPNOTSUPP;
 
-	if (!gpio->cf_copro_bankmap)
-		gpio->cf_copro_bankmap = kzalloc(gpio->chip.ngpio >> 3, GFP_KERNEL);
-	if (!gpio->cf_copro_bankmap)
-		return -ENOMEM;
 	if (offset < 0 || offset > gpio->chip.ngpio)
 		return -EINVAL;
 	bindex = offset >> 3;
@@ -1324,7 +1320,7 @@ static int aspeed_gpio_probe(struct platform_device *pdev)
 	int rc, irq, i, banks, err;
 	u32 ngpio;
 
-	gpio = devm_kzalloc(&pdev->dev, sizeof(*gpio), GFP_KERNEL);
+	gpio = devm_kzalloc_obj(&pdev->dev, *gpio);
 	if (!gpio)
 		return -ENOMEM;
 
@@ -1370,7 +1366,7 @@ static int aspeed_gpio_probe(struct platform_device *pdev)
 	if (gpio->config->require_dcache) {
 		/* Allocate a cache of the output registers */
 		banks = DIV_ROUND_UP(gpio->chip.ngpio, 32);
-		gpio->dcache = devm_kcalloc(&pdev->dev, banks, sizeof(u32), GFP_KERNEL);
+		gpio->dcache = devm_kzalloc_objs(&pdev->dev, u32, banks);
 		if (!gpio->dcache)
 			return -ENOMEM;
 		/*
@@ -1379,6 +1375,14 @@ static int aspeed_gpio_probe(struct platform_device *pdev)
 		for (i = 0; i < banks; i++)
 			gpio->dcache[i] =
 				gpio->config->llops->reg_bank_get(gpio, (i << 5), reg_rdata);
+	}
+
+	if (aspeed_gpio_support_copro(gpio)) {
+		gpio->cf_copro_bankmap = devm_kzalloc_objs(gpio->dev,
+							   *gpio->cf_copro_bankmap,
+							   DIV_ROUND_UP(gpio->chip.ngpio, 8));
+		if (!gpio->cf_copro_bankmap)
+			return -ENOMEM;
 	}
 
 	if (gpio->config->llops->privilege_init)
@@ -1394,7 +1398,7 @@ static int aspeed_gpio_probe(struct platform_device *pdev)
 
 	girq->parent_handler = aspeed_gpio_irq_handler;
 	girq->num_parents = 1;
-	girq->parents = devm_kcalloc(&pdev->dev, 1, sizeof(*girq->parents), GFP_KERNEL);
+	girq->parents = devm_kzalloc_objs(&pdev->dev, *girq->parents, 1);
 	if (!girq->parents)
 		return -ENOMEM;
 	girq->parents[0] = gpio->irq;

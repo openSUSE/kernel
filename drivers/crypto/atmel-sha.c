@@ -1206,7 +1206,7 @@ static int atmel_sha_finup(struct ahash_request *req)
 
 	/*
 	 * final() has to be always called to cleanup resources
-	 * even if udpate() failed, except EINPROGRESS
+	 * even if update() failed, except EINPROGRESS
 	 */
 	err2 = atmel_sha_final(req);
 
@@ -1341,7 +1341,7 @@ static int atmel_sha_done(struct atmel_sha_dev *dd)
 	return err;
 
 finish:
-	/* finish curent request */
+	/* finish current request */
 	atmel_sha_finish_req(dd->req, err);
 
 	return err;
@@ -2587,7 +2587,7 @@ static int atmel_sha_probe(struct platform_device *pdev)
 	struct resource *sha_res;
 	int err;
 
-	sha_dd = devm_kzalloc(&pdev->dev, sizeof(*sha_dd), GFP_KERNEL);
+	sha_dd = devm_kzalloc_obj(&pdev->dev, *sha_dd);
 	if (!sha_dd)
 		return -ENOMEM;
 

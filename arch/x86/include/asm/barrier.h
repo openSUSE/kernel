@@ -44,6 +44,43 @@
 			:"cc");			\
 	__mask; })
 
+#ifdef CONFIG_X86_CMOV
+
+/* Avoid compiler "I tested, and it was zero" register values */
+#define __nospec_zero(x) do {				\
+	if (__builtin_constant_p(x) && !(x))		\
+		asm("xor %k0,%k0":"=r" (x)::"cc");	\
+} while (0)
+
+/* See ternary_nospec() */
+static __always_inline unsigned long __ternary_nospec(unsigned long cond,
+		unsigned long a, unsigned long b)
+{
+	__nospec_zero(a); __nospec_zero(b);
+	asm("test %[cond],%[cond]\n\t"
+	    "cmovne %[a],%[b]"
+	    : [b] "+r" (b)
+	    : [cond] "r" (cond), [a] ASM_INPUT_RM (a)
+	    : "cc");
+	return b;
+}
+#define __ternary_nospec __ternary_nospec
+
+/* See ternary_nospec_eq() */
+static __always_inline unsigned long __ternary_nospec_eq(unsigned long x,
+		unsigned long y, unsigned long eq, unsigned long ne)
+{
+	__nospec_zero(eq); __nospec_zero(ne);
+	asm("cmp %[y],%[x]\n\t"
+	    "cmove %[eq],%[ne]"
+	    : [ne] "+r" (ne)
+	    : [x] "r" (x), [y] "re" (y), [eq] ASM_INPUT_RM (eq)
+	    : "cc");
+	return ne;
+}
+#define __ternary_nospec_eq __ternary_nospec_eq
+#endif
+
 /* Prevent speculative execution past this barrier. */
 #define barrier_nospec() alternative("", "lfence", X86_FEATURE_LFENCE_RDTSC)
 

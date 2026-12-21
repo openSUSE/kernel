@@ -1262,7 +1262,7 @@ static int omap_dm_timer_setup_clocksource(struct dmtimer *timer)
 
 	timer->reserved = 1;
 
-	clksrc = devm_kzalloc(dev, sizeof(*clksrc), GFP_KERNEL);
+	clksrc = devm_kzalloc_obj(dev, *clksrc);
 	if (!clksrc)
 		return -ENOMEM;
 
@@ -1354,7 +1354,7 @@ static int omap_dm_timer_setup_clockevent(struct dmtimer *timer)
 	struct omap_dm_timer_clockevent *clkevt;
 	int ret;
 
-	clkevt = devm_kzalloc(dev, sizeof(*clkevt), GFP_KERNEL);
+	clkevt = devm_kzalloc_obj(dev, *clkevt);
 	if (!clkevt)
 		return -ENOMEM;
 
@@ -1418,7 +1418,7 @@ static int omap_dm_timer_probe(struct platform_device *pdev)
 		return -ENODEV;
 	}
 
-	timer = devm_kzalloc(dev, sizeof(*timer), GFP_KERNEL);
+	timer = devm_kzalloc_obj(dev, *timer);
 	if (!timer)
 		return  -ENOMEM;
 
@@ -1533,7 +1533,7 @@ err_disable:
  */
 static void omap_dm_timer_remove(struct platform_device *pdev)
 {
-	struct dmtimer *timer;
+	struct dmtimer *timer, *found = NULL;
 	unsigned long flags;
 	int ret = -EINVAL;
 
@@ -1541,13 +1541,16 @@ static void omap_dm_timer_remove(struct platform_device *pdev)
 	list_for_each_entry(timer, &omap_timer_list, node)
 		if (!strcmp(dev_name(&timer->pdev->dev),
 			    dev_name(&pdev->dev))) {
-			if (!(timer->capability & OMAP_TIMER_ALWON))
-				cpu_pm_unregister_notifier(&timer->nb);
 			list_del(&timer->node);
+			found = timer;
 			ret = 0;
 			break;
 		}
 	spin_unlock_irqrestore(&dm_timer_lock, flags);
+
+	/* Unregister outside the lock: cpu_pm_unregister_notifier() may sleep. */
+	if (found && !(found->capability & OMAP_TIMER_ALWON))
+		cpu_pm_unregister_notifier(&found->nb);
 
 	pm_runtime_disable(&pdev->dev);
 

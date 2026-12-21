@@ -81,8 +81,7 @@ static int tps6586x_gpio_probe(struct platform_device *pdev)
 	struct tps6586x_gpio *tps6586x_gpio;
 
 	pdata = dev_get_platdata(pdev->dev.parent);
-	tps6586x_gpio = devm_kzalloc(&pdev->dev,
-				sizeof(*tps6586x_gpio), GFP_KERNEL);
+	tps6586x_gpio = devm_kzalloc_obj(&pdev->dev, *tps6586x_gpio);
 	if (!tps6586x_gpio)
 		return -ENOMEM;
 

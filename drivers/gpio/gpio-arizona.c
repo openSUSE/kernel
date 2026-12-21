@@ -153,8 +153,7 @@ static int arizona_gpio_probe(struct platform_device *pdev)
 	struct arizona_gpio *arizona_gpio;
 	int ret;
 
-	arizona_gpio = devm_kzalloc(&pdev->dev, sizeof(*arizona_gpio),
-				    GFP_KERNEL);
+	arizona_gpio = devm_kzalloc_obj(&pdev->dev, *arizona_gpio);
 	if (!arizona_gpio)
 		return -ENOMEM;
 

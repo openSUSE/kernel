@@ -50,8 +50,6 @@ static void minix_evict_inode(struct inode *inode)
 	if (!inode->i_nlink) {
 		inode->i_size = 0;
 		minix_truncate(inode);
-	} else {
-		mmb_sync(&minix_i(inode)->i_metadata_bhs);
 	}
 	mmb_invalidate(&minix_i(inode)->i_metadata_bhs);
 	clear_inode(inode);
@@ -724,7 +722,7 @@ static int minix_sync_inode_metadata(struct inode *inode,
 	return err;
 }
 
-int minix_getattr(struct mnt_idmap *idmap, const struct path *path,
+int minix_getattr(const struct mnt_idmap *idmap, const struct path *path,
 		  struct kstat *stat, u32 request_mask, unsigned int flags)
 {
 	struct super_block *sb = path->dentry->d_sb;

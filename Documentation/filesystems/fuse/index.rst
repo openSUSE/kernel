@@ -12,4 +12,6 @@ FUSE (Filesystem in Userspace) Technical Documentation
    fuse-io
    fuse-io-uring
    fuse-passthrough
+   fuse-extent-map
+   fuse-caches
    uapi/fuse-uapi-io-uring

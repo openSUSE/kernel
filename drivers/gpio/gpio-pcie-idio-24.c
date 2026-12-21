@@ -6,6 +6,8 @@
  * This driver supports the following ACCES devices: PCIe-IDIO-24,
  * PCIe-IDI-24, PCIe-IDO-24, and PCIe-IDIO-12.
  */
+
+#include <linux/bitmap.h>
 #include <linux/bits.h>
 #include <linux/device.h>
 #include <linux/err.h>
@@ -71,7 +73,7 @@
 
 #define CONTROL_REG_OUT_MODE BIT(1)
 
-#define COS_ENABLE_RISING BIT(1)
+#define COS_ENABLE_RISING BIT(0)
 #define COS_ENABLE_FALLING BIT(4)
 #define COS_ENABLE_BOTH (COS_ENABLE_RISING | COS_ENABLE_FALLING)
 
@@ -298,6 +300,8 @@ static int idio_24_probe(struct pci_dev *pdev, const struct pci_device_id *id)
 	const size_t pci_bar_index = 2;
 	const char *const name = pci_name(pdev);
 	struct gpio_regmap_config gpio_config = {};
+	DECLARE_BITMAP(fixed_direction_output, IDIO_24_NGPIO);
+	DECLARE_BITMAP(fixed_direction_mask, IDIO_24_NGPIO);
 	void __iomem *pex8311_regs;
 	void __iomem *idio_24_regs;
 	struct regmap *intcsr_map;
@@ -321,7 +325,7 @@ static int idio_24_probe(struct pci_dev *pdev, const struct pci_device_id *id)
 		return dev_err_probe(dev, PTR_ERR(intcsr_map),
 				     "Unable to initialize PEX8311 register map\n");
 
-	idio24gpio = devm_kzalloc(dev, sizeof(*idio24gpio), GFP_KERNEL);
+	idio24gpio = devm_kzalloc_obj(dev, *idio24gpio);
 	if (!idio24gpio)
 		return -ENOMEM;
 
@@ -335,7 +339,7 @@ static int idio_24_probe(struct pci_dev *pdev, const struct pci_device_id *id)
 	/* Initialize all IRQ type configuration to IRQ_TYPE_EDGE_BOTH */
 	idio24gpio->irq_type = GENMASK(7, 0);
 
-	chip = devm_kzalloc(dev, sizeof(*chip), GFP_KERNEL);
+	chip = devm_kzalloc_obj(dev, *chip);
 	if (!chip)
 		return -ENOMEM;
 
@@ -377,6 +381,12 @@ static int idio_24_probe(struct pci_dev *pdev, const struct pci_device_id *id)
 	gpio_config.irq_domain = regmap_irq_get_domain(chip_data);
 	gpio_config.reg_mask_xlate = idio_24_reg_mask_xlate;
 	gpio_config.drvdata = idio24gpio->map;
+
+	/* FET Outputs and Isolated Inputs have a fixed direction */
+	bitmap_from_u64(fixed_direction_mask, GENMASK_U64(47, 0));
+	bitmap_from_u64(fixed_direction_output, GENMASK_U64(23, 0));
+	gpio_config.fixed_direction_mask = fixed_direction_mask;
+	gpio_config.fixed_direction_output = fixed_direction_output;
 
 	return PTR_ERR_OR_ZERO(devm_gpio_regmap_register(dev, &gpio_config));
 }

@@ -23,6 +23,7 @@
 #include "ea.h"
 #include "bitmap.h"
 #include "volume.h"
+#include "stream.h"
 
 /* A global default upcase table and a corresponding reference count. */
 static __le16 *default_upcase;
@@ -68,6 +69,17 @@ static const struct constant_table ntfs_symlink_enums[] = {
 };
 
 enum {
+	STREAMS_INTERFACE_NONE,
+	STREAMS_INTERFACE_WINDOWS,
+};
+
+static const struct constant_table ntfs_streams_interface_enums[] = {
+	{ "none",	STREAMS_INTERFACE_NONE },
+	{ "windows",	STREAMS_INTERFACE_WINDOWS },
+	{}
+};
+
+enum {
 	Opt_uid,
 	Opt_gid,
 	Opt_umask,
@@ -92,6 +104,7 @@ enum {
 	Opt_nocase,
 	Opt_native_symlink,
 	Opt_symlink,
+	Opt_streams_interface,
 };
 
 static const struct fs_parameter_spec ntfs_parameters[] = {
@@ -119,6 +132,8 @@ static const struct fs_parameter_spec ntfs_parameters[] = {
 	fsparam_flag("nocase",			Opt_nocase),
 	fsparam_enum("native_symlink",		Opt_native_symlink, ntfs_native_symlink_enums),
 	fsparam_enum("symlink",			Opt_symlink, ntfs_symlink_enums),
+	fsparam_enum("streams_interface",	Opt_streams_interface,
+		     ntfs_streams_interface_enums),
 	{}
 };
 
@@ -255,6 +270,22 @@ static int ntfs_parse_param(struct fs_context *fc, struct fs_parameter *param)
 		else
 			NVolClearSymlinkNative(vol);
 		break;
+	case Opt_streams_interface: {
+		bool streams_windows =
+			result.uint_32 == STREAMS_INTERFACE_WINDOWS;
+
+		if (fc->purpose == FS_CONTEXT_FOR_RECONFIGURE &&
+		    NVolStreamsWindows(NTFS_SB(fc->root->d_sb)) != streams_windows) {
+			ntfs_warning(fc->root->d_sb,
+				     "Cannot change streams_interface on remount.");
+			return -EINVAL;
+		}
+		if (streams_windows)
+			NVolSetStreamsWindows(vol);
+		else
+			NVolClearStreamsWindows(vol);
+		break;
+	}
 	case Opt_sparse:
 		break;
 	default:
@@ -966,6 +997,8 @@ static bool parse_ntfs_boot_sector(struct ntfs_volume *vol,
 				vol->mft_record_size_bits;
 	ntfs_debug("vol->mftmirr_size = %i", vol->mftmirr_size);
 	vol->serial_no = le64_to_cpu(b->volume_serial_number);
+	super_set_uuid(vol->sb, (const u8 *)&b->volume_serial_number,
+		       sizeof(b->volume_serial_number));
 	ntfs_debug("vol->serial_no = 0x%llx", vol->serial_no);
 
 	vol->sparse_compression_unit = 4;
@@ -1420,11 +1453,8 @@ static bool load_and_init_attrdef(struct ntfs_volume *vol)
 	ntfs_debug("Entering.");
 	/* Read attrdef table and setup vol->attrdef and vol->attrdef_size. */
 	ino = ntfs_iget(sb, FILE_AttrDef);
-	if (IS_ERR(ino)) {
-		if (!IS_ERR(ino))
-			iput(ino);
+	if (IS_ERR(ino))
 		goto failed;
-	}
 	NInoSetSparseDisabled(NTFS_I(ino));
 	/* FILE_AttrDef must hold at least one entry and fit inside 31 bits. */
 	i_size = i_size_read(ino);
@@ -1486,11 +1516,8 @@ static bool load_and_init_upcase(struct ntfs_volume *vol)
 	ntfs_debug("Entering.");
 	/* Read upcase table and setup vol->upcase and vol->upcase_len. */
 	ino = ntfs_iget(sb, FILE_UpCase);
-	if (IS_ERR(ino)) {
-		if (!IS_ERR(ino))
-			iput(ino);
+	if (IS_ERR(ino))
 		goto upcase_failed;
-	}
 	/*
 	 * The upcase size must not be above 64k Unicode characters, must not
 	 * be zero and must be a multiple of sizeof(__le16).
@@ -2740,6 +2767,8 @@ static int ntfs_fill_super(struct super_block *sb, struct fs_context *fc)
 	 * operations and associated address space operations to function.
 	 */
 	sb->s_op = &ntfs_sops;
+	if (NVolStreamsWindows(vol))
+		ntfs_set_default_dentry_ops(sb);
 	tmp_ino = new_inode(sb);
 	if (!tmp_ino) {
 		if (!silent)
@@ -2770,8 +2799,8 @@ static int ntfs_fill_super(struct super_block *sb, struct fs_context *fc)
 	mutex_unlock(&ntfs_lock);
 
 	lcn_bit_pages = (((vol->nr_clusters + 7) >> 3) + PAGE_SIZE - 1) >> PAGE_SHIFT;
-	vol->lcn_empty_bits_per_page = kvmalloc_array(lcn_bit_pages, sizeof(unsigned int),
-						      GFP_KERNEL);
+	vol->lcn_empty_bits_per_page = kvmalloc_objs(unsigned int,
+						     lcn_bit_pages);
 	if (!vol->lcn_empty_bits_per_page) {
 		ntfs_error(sb,
 			   "Unable to allocate pages for storing LCN empty bit counts\n");

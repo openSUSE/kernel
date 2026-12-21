@@ -604,7 +604,7 @@ static int lan78xx_read_reg(struct lan78xx_net *dev, u32 index, u32 *data)
 	if (test_bit(EVENT_DEV_DISCONNECT, &dev->flags))
 		return -ENODEV;
 
-	buf = kmalloc(sizeof(u32), GFP_KERNEL);
+	buf = kmalloc_obj(u32);
 	if (!buf)
 		return -ENOMEM;
 
@@ -634,7 +634,7 @@ static int lan78xx_write_reg(struct lan78xx_net *dev, u32 index, u32 data)
 	if (test_bit(EVENT_DEV_DISCONNECT, &dev->flags))
 		return -ENODEV;
 
-	buf = kmalloc(sizeof(u32), GFP_KERNEL);
+	buf = kmalloc_obj(u32);
 	if (!buf)
 		return -ENOMEM;
 
@@ -2909,6 +2909,7 @@ static int lan78xx_phy_init(struct lan78xx_net *dev)
 		phydev->irq = dev->domain_data.phyirq;
 	else
 		phydev->irq = PHY_POLL;
+	dev->mdiobus->irq[phydev->mdio.addr] = phydev->irq;
 	netdev_dbg(dev->net, "phydev->irq = %d\n", phydev->irq);
 
 	ret = phylink_connect_phy(dev->phylink, phydev);

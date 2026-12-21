@@ -1099,7 +1099,7 @@ static int rzg3s_pcie_set_max_link_speed(struct rzg3s_pcie_host *host)
 				 FIELD_GET(RZG3S_PCI_PCSTAT1_LTSSM_STATE, tmp) == ltssm_state_l0,
 				 PCIE_LINK_WAIT_SLEEP_MS * MILLI,
 				 PCIE_LINK_WAIT_SLEEP_MS * MILLI *
-				 PCIE_LINK_WAIT_MAX_RETRIES);
+				 PCIE_LINK_WAIT_MAX_RETRIES * 10);
 	if (ret)
 		return ret;
 
@@ -1330,20 +1330,16 @@ static int rzg3s_pcie_resets_prepare_and_get(struct rzg3s_pcie_host *host)
 	unsigned int i;
 	int ret;
 
-	host->power_resets = devm_kmalloc_array(host->dev,
-						data->num_power_resets,
-						sizeof(*host->power_resets),
-						GFP_KERNEL);
+	host->power_resets = devm_kmalloc_objs(host->dev, *host->power_resets,
+					       data->num_power_resets);
 	if (!host->power_resets)
 		return -ENOMEM;
 
 	for (i = 0; i < data->num_power_resets; i++)
 		host->power_resets[i].id = data->power_resets[i];
 
-	host->cfg_resets = devm_kmalloc_array(host->dev,
-					      data->num_cfg_resets,
-					      sizeof(*host->cfg_resets),
-					      GFP_KERNEL);
+	host->cfg_resets = devm_kmalloc_objs(host->dev, *host->cfg_resets,
+					     data->num_cfg_resets);
 	if (!host->cfg_resets)
 		return -ENOMEM;
 
@@ -1837,7 +1833,7 @@ static int rzg3s_pcie_probe(struct platform_device *pdev)
 	host->data = device_get_match_data(dev);
 	platform_set_drvdata(pdev, host);
 
-	host->sysc = devm_kzalloc(dev, sizeof(*host->sysc), GFP_KERNEL);
+	host->sysc = devm_kzalloc_obj(dev, *host->sysc);
 	if (!host->sysc)
 		return -ENOMEM;
 
@@ -2097,6 +2093,25 @@ static const struct rzg3s_pcie_soc_data rzg3e_soc_data = {
 	},
 };
 
+static const struct rzg3s_pcie_soc_data rzg3l_soc_data = {
+	.power_resets = rzg3e_soc_power_resets,
+	.num_power_resets = ARRAY_SIZE(rzg3e_soc_power_resets),
+	.num_pcie_controllers = 1,
+	.config_pre_init = rzg3e_pcie_config_pre_init,
+	.config_post_init = rzg3e_pcie_config_post_init,
+	.config_deinit = rzg3e_pcie_config_deinit,
+	.sysc_info = {
+		[RZG3S_PCIE_CONTROLLER_ID_0] = {
+			.functions = {
+				[RZG3S_SYSC_FUNC_ID_L1_ALLOW] = {
+					.offset = 0x3a0,
+					.mask = BIT(8),
+				},
+			},
+		},
+	},
+};
+
 static const struct rzg3s_pcie_soc_data rzv2h_soc_data = {
 	.power_resets = rzg3e_soc_power_resets,
 	.num_power_resets = ARRAY_SIZE(rzg3e_soc_power_resets),
@@ -2145,6 +2160,10 @@ static const struct of_device_id rzg3s_pcie_of_match[] = {
 	{
 		.compatible = "renesas,r9a08g045-pcie",
 		.data = &rzg3s_soc_data,
+	},
+	{
+		.compatible = "renesas,r9a08g046-pcie",
+		.data = &rzg3l_soc_data,
 	},
 	{
 		.compatible = "renesas,r9a09g047-pcie",

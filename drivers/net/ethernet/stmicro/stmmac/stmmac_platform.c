@@ -16,6 +16,7 @@
 #include <linux/of.h>
 #include <linux/of_net.h>
 #include <linux/of_mdio.h>
+#include <linux/phy.h>
 
 #include "stmmac.h"
 #include "stmmac_platform.h"
@@ -101,7 +102,7 @@ static struct stmmac_axi *stmmac_axi_setup(struct platform_device *pdev)
 	if (!np)
 		return NULL;
 
-	axi = devm_kzalloc(&pdev->dev, sizeof(*axi), GFP_KERNEL);
+	axi = devm_kzalloc_obj(&pdev->dev, *axi);
 	if (!axi) {
 		of_node_put(np);
 		return ERR_PTR(-ENOMEM);
@@ -351,9 +352,8 @@ static int stmmac_mdio_setup(struct plat_stmmacenet_data *plat,
 		dev_info(dev, "Deprecated MDIO bus assumption used\n");
 
 	if (plat->mdio_node || legacy_mdio) {
-		plat->mdio_bus_data = devm_kzalloc(dev,
-						   sizeof(*plat->mdio_bus_data),
-						   GFP_KERNEL);
+		plat->mdio_bus_data = devm_kzalloc_obj(dev,
+						       *plat->mdio_bus_data);
 		if (!plat->mdio_bus_data)
 			return -ENOMEM;
 
@@ -847,6 +847,16 @@ int stmmac_pltfr_probe(struct platform_device *pdev,
 		       struct plat_stmmacenet_data *plat,
 		       struct stmmac_resources *res)
 {
+	if (plat->has_internal_tx_delay || plat->has_internal_rx_delay) {
+		plat->phy_interface =
+			phy_fix_phy_mode_for_mac_delays(plat->phy_interface,
+							plat->has_internal_tx_delay,
+							plat->has_internal_rx_delay);
+		if (plat->phy_interface == PHY_INTERFACE_MODE_NA)
+			return dev_err_probe(&pdev->dev, -EINVAL,
+					     "unsupported phy interface mode\n");
+	}
+
 	if (!plat->suspend && plat->exit)
 		plat->suspend = stmmac_plat_suspend;
 	if (!plat->resume && plat->init)

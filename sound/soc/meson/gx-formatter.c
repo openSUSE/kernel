@@ -22,6 +22,8 @@ static int gx_formatter_enable(struct gx_formatter *formatter)
 {
 	int ret;
 
+	lockdep_assert_held(&formatter->stream->lock);
+
 	/* Do nothing if the formatter is already enabled */
 	if (formatter->enabled)
 		return 0;
@@ -46,6 +48,8 @@ static int gx_formatter_enable(struct gx_formatter *formatter)
 
 static void gx_formatter_disable(struct gx_formatter *formatter)
 {
+	lockdep_assert_held(&formatter->stream->lock);
+
 	/* Do nothing if the formatter is already disabled */
 	if (!formatter->enabled)
 		return;
@@ -166,7 +170,7 @@ int gx_formatter_probe(struct platform_device *pdev)
 		return -ENODEV;
 	}
 
-	formatter = devm_kzalloc(dev, sizeof(*formatter), GFP_KERNEL);
+	formatter = devm_kzalloc_obj(dev, *formatter);
 	if (!formatter)
 		return -ENOMEM;
 	platform_set_drvdata(pdev, formatter);
@@ -195,7 +199,7 @@ int gx_formatter_create(struct device *dev,
 {
 	struct gx_formatter *formatter;
 
-	formatter = devm_kzalloc(dev, sizeof(*formatter), GFP_KERNEL);
+	formatter = devm_kzalloc_obj(dev, *formatter);
 	if (!formatter)
 		return -ENOMEM;
 

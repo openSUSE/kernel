@@ -164,7 +164,7 @@ static int cs42l43_sdw_probe(struct sdw_slave *sdw, const struct sdw_device_id *
 	struct cs42l43 *cs42l43;
 	struct device *dev = &sdw->dev;
 
-	cs42l43 = devm_kzalloc(dev, sizeof(*cs42l43), GFP_KERNEL);
+	cs42l43 = devm_kzalloc_obj(dev, *cs42l43);
 	if (!cs42l43)
 		return -ENOMEM;
 
@@ -190,6 +190,7 @@ static void cs42l43_sdw_remove(struct sdw_slave *sdw)
 static const struct sdw_device_id cs42l43_sdw_id[] = {
 	SDW_SLAVE_ENTRY(0x01FA, 0x4243, (void *)CS42L43_DEVID_VAL),
 	SDW_SLAVE_ENTRY(0x01FA, 0x2A3B, (void *)CS42L43B_DEVID_VAL),
+	SDW_SLAVE_ENTRY(0x01FA, 0x4244, (void *)CS42L43B_DEVID_VAL),
 	{ }
 };
 MODULE_DEVICE_TABLE(sdw, cs42l43_sdw_id);

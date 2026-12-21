@@ -117,7 +117,7 @@ struct iova_bitmap {
 	/* length of the IOVA range for the whole bitmap */
 	size_t length;
 
-	/* first error from recording an IOVA range */
+	/* first error from pinning a bitmap chunk; -EFAULT etc. */
 	int err;
 };
 
@@ -428,8 +428,13 @@ update_indexes:
 		 * may fail if it's out of bounds, or pinning the pages
 		 * returns an error.
 		 */
-		if (iova_bitmap_advance_to(bitmap, iova))
+		int ret = iova_bitmap_advance_to(bitmap, iova);
+
+		if (ret) {
+			if (!bitmap->err)
+				bitmap->err = ret;
 			return;
+		}
 	}
 
 	last_page_idx = mapped->npages - 1;

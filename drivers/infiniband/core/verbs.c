@@ -2362,7 +2362,7 @@ EXPORT_SYMBOL(ib_dereg_mr_user);
  * @max_num_sg:    maximum sg entries available for registration.
  *
  * Notes:
- * Memory registeration page/sg lists must not exceed max_num_sg.
+ * Memory registration page/sg lists must not exceed max_num_sg.
  * For mr_type IB_MR_TYPE_MEM_REG, the total length cannot exceed
  * max_num_sg * used_page_size.
  *
@@ -3186,8 +3186,8 @@ struct rdma_hw_stats *rdma_alloc_hw_stats_struct(
 	if (!stats)
 		return NULL;
 
-	stats->is_disabled = kcalloc(BITS_TO_LONGS(num_counters),
-				     sizeof(*stats->is_disabled), GFP_KERNEL);
+	stats->is_disabled = kzalloc_objs(*stats->is_disabled,
+					  BITS_TO_LONGS(num_counters));
 	if (!stats->is_disabled)
 		goto err;
 

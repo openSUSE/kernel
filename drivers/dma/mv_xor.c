@@ -583,8 +583,13 @@ mv_xor_prep_dma_xor(struct dma_chan *chan, dma_addr_t dest, dma_addr_t *src,
 		while (src_cnt--) {
 			/* Check if a new window needs to get added for 'src' */
 			ret = mv_xor_add_io_win(mv_chan, src[src_cnt]);
-			if (ret)
+			if (ret) {
+				spin_lock_bh(&mv_chan->lock);
+				list_move_tail(&sw_desc->node,
+					       &mv_chan->free_slots);
+				spin_unlock_bh(&mv_chan->lock);
 				return NULL;
+			}
 			mv_desc_set_src_addr(sw_desc, src_cnt, src[src_cnt]);
 		}
 	}
@@ -1039,7 +1044,7 @@ mv_xor_channel_add(struct mv_xor_device *xordev,
 	struct mv_xor_chan *mv_chan;
 	struct dma_device *dma_dev;
 
-	mv_chan = devm_kzalloc(&pdev->dev, sizeof(*mv_chan), GFP_KERNEL);
+	mv_chan = devm_kzalloc_obj(&pdev->dev, *mv_chan);
 	if (!mv_chan)
 		return ERR_PTR(-ENOMEM);
 
@@ -1316,7 +1321,7 @@ static int mv_xor_probe(struct platform_device *pdev)
 
 	dev_notice(&pdev->dev, "Marvell shared XOR driver\n");
 
-	xordev = devm_kzalloc(&pdev->dev, sizeof(*xordev), GFP_KERNEL);
+	xordev = devm_kzalloc_obj(&pdev->dev, *xordev);
 	if (!xordev)
 		return -ENOMEM;
 

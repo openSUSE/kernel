@@ -116,16 +116,15 @@ static int virtio_i2c_complete_reqs(struct virtqueue *vq,
 	for (i = 0; i < num; i++) {
 		struct virtio_i2c_req *req = &reqs[i];
 
-		if (!failed) {
-			if (wait_for_completion_interruptible(&req->completion))
-				failed = true;
-			else if (req->in_hdr.status != VIRTIO_I2C_MSG_OK)
-				failed = true;
-			else
-				j++;
-		}
+		wait_for_completion(&req->completion);
+
+		if (!failed && req->in_hdr.status != VIRTIO_I2C_MSG_OK)
+			failed = true;
 
 		i2c_put_dma_safe_msg_buf(reqs[i].buf, &msgs[i], !failed);
+
+		if (!failed)
+			j++;
 	}
 
 	return j;
@@ -197,7 +196,7 @@ static int virtio_i2c_probe(struct virtio_device *vdev)
 		return dev_err_probe(&vdev->dev, -EINVAL,
 				     "Zero-length request feature is mandatory\n");
 
-	vi = devm_kzalloc(&vdev->dev, sizeof(*vi), GFP_KERNEL);
+	vi = devm_kzalloc_obj(&vdev->dev, *vi);
 	if (!vi)
 		return -ENOMEM;
 
