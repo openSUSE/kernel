@@ -111,6 +111,24 @@ struct ibmveth_stat ibmveth_stats[] = {
 	{ "fw_enabled_large_send", IBMVETH_STAT_OFF(fw_large_send_support) }
 };
 
+static void ibmveth_napi_enable(struct ibmveth_adapter *adapter)
+{
+	if (adapter->napi_enabled)
+		return;
+
+	napi_enable(&adapter->napi);
+	adapter->napi_enabled = true;
+}
+
+static void ibmveth_napi_disable(struct ibmveth_adapter *adapter)
+{
+	if (!adapter->napi_enabled)
+		return;
+
+	napi_disable(&adapter->napi);
+	adapter->napi_enabled = false;
+}
+
 /* simple methods of getting data from the current rxq entry */
 static inline u32 ibmveth_rxq_flags(struct ibmveth_adapter *adapter)
 {
@@ -666,13 +684,13 @@ static int ibmveth_open(struct net_device *netdev)
 	 * call, so enable it only once everything ibmveth_poll() touches
 	 * exists.
 	 */
-	napi_enable(&adapter->napi);
+	ibmveth_napi_enable(adapter);
 
 	netdev_dbg(netdev, "registering irq 0x%x\n", netdev->irq);
 	rc = request_irq(netdev->irq, ibmveth_interrupt, 0, netdev->name,
 			 netdev);
 	if (rc != 0) {
-		napi_disable(&adapter->napi);
+		ibmveth_napi_disable(adapter);
 		netdev_err(netdev, "unable to request irq 0x%x, rc %d\n",
 			   netdev->irq, rc);
 		do {
@@ -708,7 +726,7 @@ static int ibmveth_open(struct net_device *netdev)
 out_free_bounce_buffer:
 	kfree(adapter->bounce_buffer);
 out_free_irq:
-	napi_disable(&adapter->napi);
+	ibmveth_napi_disable(adapter);
 	free_irq(netdev->irq, netdev);
 out_free_buffer_pools:
 	while (--i >= 0) {
@@ -743,7 +761,7 @@ static int ibmveth_close(struct net_device *netdev)
 
 	netdev_dbg(netdev, "close starting\n");
 
-	napi_disable(&adapter->napi);
+	ibmveth_napi_disable(adapter);
 
 	netif_stop_queue(netdev);
 
@@ -1935,7 +1953,7 @@ static int ibmveth_remove(struct vio_dev *dev)
 	struct ibmveth_adapter *adapter = netdev_priv(netdev);
 	int i;
 
-	napi_disable(&adapter->napi);
+	ibmveth_napi_disable(adapter);
 	cancel_work_sync(&adapter->work);
 
 	for (i = 0; i < IBMVETH_NUM_BUFF_POOLS; i++)
