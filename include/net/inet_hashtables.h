@@ -91,6 +91,10 @@ struct inet_bind_bucket {
 	bool			fast_ipv6_only;
 	struct hlist_node	node;
 	struct hlist_head	owners;
+#ifndef __GENKSYMS__	
+	unsigned char		fast_sk_reuse;
+	int			fast_bound_dev_if;
+#endif
 };
 
 static inline struct net *ib_net(struct inet_bind_bucket *ib)
