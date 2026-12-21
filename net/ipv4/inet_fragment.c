@@ -259,16 +259,19 @@ static struct inet_frag_queue *inet_frag_create(struct netns_frags *nf,
 		*prev = ERR_PTR(-ENOMEM);
 		return NULL;
 	}
-	mod_timer(&q->timer, jiffies + nf->timeout);
 
+	spin_lock_bh(&q->lock);
 	*prev = rhashtable_lookup_get_insert_key(&nf->rhashtable, &q->key,
 						 &q->node, f->rhash_params);
 	if (*prev) {
 		q->flags |= INET_FRAG_COMPLETE;
+		spin_unlock_bh(&q->lock);
 		inet_frag_kill(q);
 		inet_frag_destroy(q);
 		return NULL;
 	}
+	mod_timer(&q->timer, jiffies + nf->timeout);
+	spin_unlock_bh(&q->lock);
 	return q;
 }
 
