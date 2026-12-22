@@ -248,6 +248,9 @@ struct inet_sock {
 	int			uc_index;
 	int			mc_index;
 	__be32			mc_addr;
+#ifndef __GENKSYMS__
+	unsigned char		unhashed_state;
+#endif
 	struct ip_mc_socklist __rcu	*mc_list;
 	struct inet_cork_full	cork;
 	struct {
@@ -255,6 +258,61 @@ struct inet_sock {
 		__u16 hi;
 	}			local_port_range;
 };
+
+struct __orig_inet_sock {
+	/* sk and pinet6 has to be the first two members of inet_sock */
+	struct sock		sk;
+#if IS_ENABLED(CONFIG_IPV6)
+	struct ipv6_pinfo	*pinet6;
+#endif
+	/* Socket demultiplex comparisons on incoming packets. */
+#define inet_daddr		sk.__sk_common.skc_daddr
+#define inet_rcv_saddr		sk.__sk_common.skc_rcv_saddr
+#define inet_dport		sk.__sk_common.skc_dport
+#define inet_num		sk.__sk_common.skc_num
+
+	__be32			inet_saddr;
+	__s16			uc_ttl;
+	__u16			cmsg_flags;
+	struct ip_options_rcu __rcu	*inet_opt;
+	atomic_t		inet_id;
+	__be16			inet_sport;
+
+	__u8			tos;
+	__u8			min_ttl;
+	__u8			mc_ttl;
+	__u8			pmtudisc;
+	__u8			recverr:1,
+				is_icsk:1,
+				freebind:1,
+				hdrincl:1,
+				mc_loop:1,
+				transparent:1,
+				mc_all:1,
+				nodefrag:1;
+	__u8			bind_address_no_port:1,
+				recverr_rfc4884:1,
+				defer_connect:1; /* Indicates that fastopen_connect is set
+						  * and cookie exists so we defer connect
+						  * until first data frame is written
+						  */
+	__u8			rcv_tos;
+	__u8			convert_csum;
+	int			uc_index;
+	int			mc_index;
+	__be32			mc_addr;
+	struct ip_mc_socklist __rcu	*mc_list;
+	struct inet_cork_full	cork;
+	struct {
+		__u16 lo;
+		__u16 hi;
+	}			local_port_range;
+};
+
+suse_kabi_static_assert(offsetof(struct inet_sock, mc_addr) ==
+              offsetof(struct __orig_inet_sock, mc_addr));
+suse_kabi_static_assert(offsetof(struct inet_sock, mc_list) ==
+              offsetof(struct __orig_inet_sock, mc_list));
 
 #define IPCORK_OPT	1	/* ip-options has been held in ipcork.opt */
 #define IPCORK_ALLFRAG	2	/* always fragment (for ipv6 for now) */
