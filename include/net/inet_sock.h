@@ -237,10 +237,52 @@ struct inet_sock {
 	int			mc_index;
 	__be32			mc_addr;
 	u32			local_port_range;	/* high << 16 | low */
+#ifndef __GENKSYMS__
+	unsigned char		unhashed_state;
+#endif
 
 	struct ip_mc_socklist __rcu	*mc_list;
 	struct inet_cork_full	cork;
 };
+
+struct __orig_inet_sock {
+	/* sk and pinet6 has to be the first two members of inet_sock */
+	struct sock		sk;
+#if IS_ENABLED(CONFIG_IPV6)
+	struct ipv6_pinfo	*pinet6;
+#endif
+	/* Socket demultiplex comparisons on incoming packets. */
+#define inet_daddr		sk.__sk_common.skc_daddr
+#define inet_rcv_saddr		sk.__sk_common.skc_rcv_saddr
+#define inet_dport		sk.__sk_common.skc_dport
+#define inet_num		sk.__sk_common.skc_num
+
+	unsigned long		inet_flags;
+	__be32			inet_saddr;
+	__s16			uc_ttl;
+	__be16			inet_sport;
+	struct ip_options_rcu __rcu	*inet_opt;
+	atomic_t		inet_id;
+
+	__u8			tos;
+	__u8			min_ttl;
+	__u8			mc_ttl;
+	__u8			pmtudisc;
+	__u8			rcv_tos;
+	__u8			convert_csum;
+	int			uc_index;
+	int			mc_index;
+	__be32			mc_addr;
+	u32			local_port_range;	/* high << 16 | low */
+
+	struct ip_mc_socklist __rcu	*mc_list;
+	struct inet_cork_full	cork;
+};
+
+suse_kabi_static_assert(offsetof(struct inet_sock, local_port_range) ==
+              offsetof(struct __orig_inet_sock, local_port_range));
+suse_kabi_static_assert(offsetof(struct inet_sock, mc_list) ==
+              offsetof(struct __orig_inet_sock, mc_list));
 
 #define IPCORK_OPT		1	/* ip-options has been held in ipcork.opt */
 #define IPCORK_TS_OPT_ID	2	/* ts_opt_id field is valid, overriding sk_tskey */
