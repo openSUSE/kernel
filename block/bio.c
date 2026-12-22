@@ -1285,6 +1285,12 @@ out:
 	return ret;
 }
 
+static unsigned int bvec_nr_pages(const struct bio_vec *bv)
+{
+	return (bv->bv_offset + bv->bv_len - 1) / PAGE_SIZE -
+		bv->bv_offset / PAGE_SIZE + 1;
+}
+
 /*
  * Aligns the bio size to the len_align_mask, releasing excessive bio vecs that
  * __bio_iov_iter_get_pages may have inserted, and reverts the trimmed length
@@ -1302,13 +1308,24 @@ static int bio_iov_iter_align_down(struct bio *bio, struct iov_iter *iter,
 	bio->bi_iter.bi_size -= nbytes;
 	do {
 		struct bio_vec *bv = &bio->bi_io_vec[bio->bi_vcnt - 1];
+		unsigned int npages = bvec_nr_pages(bv), keep = 0;
 
 		if (nbytes < bv->bv_len) {
 			bv->bv_len -= nbytes;
-			break;
+			keep = bvec_nr_pages(bv);
 		}
 
-		bio_release_page(bio, bv->bv_page);
+		/*
+		 * Unpin all pages no longer covered by the bvec.  bio_add_folio()
+		 * merges physically contiguous folios, so the range may span
+		 * several folios.
+		 */
+		if (npages > keep && bio_flagged(bio, BIO_PAGE_PINNED))
+			unpin_user_page_range_dirty_lock(bv->bv_page + keep,
+							 npages - keep, false);
+		if (keep)
+			break;
+
 		bio->bi_vcnt--;
 		nbytes -= bv->bv_len;
 	} while (nbytes);
