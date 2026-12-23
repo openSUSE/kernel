@@ -11,6 +11,34 @@
 #include "ice_tc_lib.h"
 
 /**
+ * ice_eswitch_resync_uplink - hand the uplink filters back after switchdev
+ * @uplink_vsi: the uplink VSI
+ */
+static void ice_eswitch_resync_uplink(struct ice_vsi *uplink_vsi)
+{
+	struct ice_pf *pf = uplink_vsi->back;
+
+	while (test_and_set_bit(ICE_CFG_BUSY, uplink_vsi->state))
+		usleep_range(1000, 2000);
+
+	/* VLAN changes during the session may have added these */
+	ice_fltr_clear_vlan_vsi_promisc(&pf->hw, uplink_vsi,
+					ICE_MCAST_VLAN_PROMISC_BITS);
+	ice_fltr_clear_vsi_promisc(&pf->hw, uplink_vsi->idx,
+				   ICE_MCAST_PROMISC_BITS, 0);
+	uplink_vsi->current_netdev_flags &= ~IFF_ALLMULTI;
+
+	clear_bit(ICE_VSI_ESWITCH_UPLINK, uplink_vsi->state);
+	set_bit(ICE_VSI_PROMISC_CHANGED, uplink_vsi->state);
+	set_bit(ICE_VSI_UMAC_FLTR_CHANGED, uplink_vsi->state);
+	set_bit(ICE_VSI_MMAC_FLTR_CHANGED, uplink_vsi->state);
+	clear_bit_unlock(ICE_CFG_BUSY, uplink_vsi->state);
+
+	set_bit(ICE_FLAG_FLTR_SYNC, pf->flags);
+	ice_service_task_schedule(pf);
+}
+
+/**
  * ice_eswitch_setup_env - configure eswitch HW filters
  * @pf: pointer to PF struct
  *
@@ -22,6 +50,15 @@ static int ice_eswitch_setup_env(struct ice_pf *pf)
 	struct ice_vsi *uplink_vsi = pf->eswitch.uplink_vsi;
 	struct net_device *netdev = uplink_vsi->netdev;
 	struct ice_vsi_vlan_ops *vlan_ops;
+
+	/* the eswitch owns the uplink promisc config until the resync */
+	while (test_and_set_bit(ICE_CFG_BUSY, uplink_vsi->state))
+		usleep_range(1000, 2000);
+	set_bit(ICE_VSI_ESWITCH_UPLINK, uplink_vsi->state);
+	/* drop a pending sync, the address lists are unsynced below */
+	clear_bit(ICE_VSI_UMAC_FLTR_CHANGED, uplink_vsi->state);
+	clear_bit(ICE_VSI_MMAC_FLTR_CHANGED, uplink_vsi->state);
+	clear_bit_unlock(ICE_CFG_BUSY, uplink_vsi->state);
 
 	ice_remove_vsi_fltr(&pf->hw, uplink_vsi->idx);
 
@@ -128,6 +165,8 @@ err_dst_free:
 	repr->dst = NULL;
 err_add_mac_fltr:
 	ice_fltr_add_mac_and_broadcast(vsi, repr->parent_mac, ICE_FWD_TO_VSI);
+
+	ice_eswitch_resync_uplink(uplink_vsi);
 
 	return -ENODEV;
 }
@@ -262,12 +301,13 @@ static int ice_eswitch_enable_switchdev(struct ice_pf *pf)
 
 	netif_keep_dst(uplink_vsi->netdev);
 
-	pf->eswitch.is_running = true;
+	WRITE_ONCE(pf->eswitch.is_running, true);
 
 	return 0;
 
 err_br_offloads:
 	ice_eswitch_release_env(pf);
+	ice_eswitch_resync_uplink(uplink_vsi);
 	return -ENODEV;
 }
 
@@ -280,7 +320,12 @@ static void ice_eswitch_disable_switchdev(struct ice_pf *pf)
 	ice_eswitch_br_offloads_deinit(pf);
 	ice_eswitch_release_env(pf);
 
-	pf->eswitch.is_running = false;
+	WRITE_ONCE(pf->eswitch.is_running, false);
+
+	/* after is_running is cleared, so no rx mode change is lost, its
+	 * test_and_set_bit() pairs with smp_mb() in ice_set_rx_mode()
+	 */
+	ice_eswitch_resync_uplink(pf->eswitch.uplink_vsi);
 }
 
 /**
