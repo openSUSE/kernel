@@ -82,7 +82,7 @@ static int ndesc_get_rx_status(struct net_device_stats *stats,
 
 	if (unlikely(!(rdes0 & RDES0_LAST_DESCRIPTOR))) {
 		stats->rx_length_errors++;
-		return discard_frame;
+		return discard_frame | rx_not_ls;
 	}
 
 	if (unlikely(rdes0 & RDES0_ERROR_SUMMARY)) {
