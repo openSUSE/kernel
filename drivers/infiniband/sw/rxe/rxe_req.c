@@ -665,7 +665,17 @@ next_wqe:
 			wqe->state = wqe_state_done;
 			wqe->status = IB_WC_SUCCESS;
 		} else if (wqe->wr.opcode == IB_WR_REG_MR) {
-			struct rxe_mem *rmr = to_rmr(wqe->wr.wr.reg.mr);
+			struct rxe_mem *rmr;
+
+			/* IB_WR_REG_MR is a kernel-only op; a user QP must not reach here. */
+			if (qp->is_user) {
+				wqe->state = wqe_state_error;
+				wqe->status = IB_WC_LOC_QP_OP_ERR;
+				__rxe_do_task(&qp->comp.task);
+				goto exit;
+			}
+
+			rmr = to_rmr(wqe->wr.wr.reg.mr);
 
 			rmr->state = RXE_MEM_STATE_VALID;
 			rmr->access = wqe->wr.wr.reg.access;
