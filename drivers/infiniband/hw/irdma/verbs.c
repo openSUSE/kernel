@@ -622,6 +622,7 @@ static int irdma_setup_umode_qp(struct ib_udata *udata,
 				struct irdma_ucontext, ibucontext);
 	struct irdma_qp_uk_init_info *ukinfo = &info->qp_uk_init_info;
 	struct irdma_create_qp_req req;
+	u32 sq_quanta, rq_quanta;
 	unsigned long flags;
 	int ret;
 
@@ -659,6 +660,12 @@ static int irdma_setup_umode_qp(struct ib_udata *udata,
 		ukinfo->rq_size = init_attr->cap.max_recv_wr;
 		irdma_uk_calc_shift_wq(ukinfo, &ukinfo->sq_shift,
 				       &ukinfo->rq_shift);
+		sq_quanta = ukinfo->sq_size << ukinfo->sq_shift;
+		rq_quanta = ukinfo->rq_size << ukinfo->rq_shift;
+		if (!sq_quanta ||
+		    sq_quanta > ukinfo->uk_attrs->max_hw_wq_quanta ||
+		    rq_quanta > ukinfo->uk_attrs->max_hw_rq_quanta)
+			return -EINVAL;
 	} else {
 		ret = irdma_uk_calc_depth_shift_sq(ukinfo, &ukinfo->sq_depth,
 						   &ukinfo->sq_shift);
