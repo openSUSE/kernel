@@ -485,7 +485,14 @@ static int fill_packet(struct rxe_qp *qp, struct rxe_send_wqe *wqe,
 
 	if (pkt->mask & RXE_WRITE_OR_SEND) {
 		if (wqe->wr.send_flags & IB_SEND_INLINE) {
-			u8 *tmp = &wqe->dma.inline_data[wqe->dma.sge_offset];
+			u32 sge_offset = READ_ONCE(wqe->dma.sge_offset);
+			u8 *tmp;
+
+			if (unlikely(sge_offset > (u32)qp->sq.max_inline ||
+				     paylen > (u32)qp->sq.max_inline - sge_offset))
+				return -EINVAL;
+
+			tmp = &wqe->dma.inline_data[sge_offset];
 
 			crc = rxe_crc32(rxe, crc, tmp, paylen);
 			memcpy(payload_addr(pkt), tmp, paylen);
@@ -658,7 +665,17 @@ next_wqe:
 			wqe->state = wqe_state_done;
 			wqe->status = IB_WC_SUCCESS;
 		} else if (wqe->wr.opcode == IB_WR_REG_MR) {
-			struct rxe_mem *rmr = to_rmr(wqe->wr.wr.reg.mr);
+			struct rxe_mem *rmr;
+
+			/* IB_WR_REG_MR is a kernel-only op; a user QP must not reach here. */
+			if (qp->is_user) {
+				wqe->state = wqe_state_error;
+				wqe->status = IB_WC_LOC_QP_OP_ERR;
+				__rxe_do_task(&qp->comp.task);
+				goto exit;
+			}
+
+			rmr = to_rmr(wqe->wr.wr.reg.mr);
 
 			rmr->state = RXE_MEM_STATE_VALID;
 			rmr->access = wqe->wr.wr.reg.access;
@@ -738,7 +755,7 @@ next_wqe:
 
 	if (fill_packet(qp, wqe, &pkt, skb, payload)) {
 		pr_debug("qp#%d Error during fill packet\n", qp_num(qp));
-		kfree_skb(skb);
+		rxe_put_skb(skb);
 		goto err;
 	}
 
