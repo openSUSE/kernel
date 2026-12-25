@@ -115,7 +115,12 @@ struct nf_nat_sip_hooks {
 			    unsigned int *datalen);
 
 	void (*seq_adjust)(struct sk_buff *skb,
-			   unsigned int protoff, s16 off);
+			   unsigned int protoff,
+#ifndef __GENKSYMS__
+			   s32 off);
+#else
+			   s16 off);
+#endif
 
 	unsigned int (*expect)(struct sk_buff *skb,
 			       unsigned int protoff,
