@@ -2900,6 +2900,7 @@ static int get_classes_callback(void *k, void *d, void *args)
 int security_get_classes(char ***classes, int *nclasses)
 {
 	int rc;
+	u32 i;
 
 	read_lock(&policy_rwlock);
 
@@ -2911,14 +2912,24 @@ int security_get_classes(char ***classes, int *nclasses)
 
 	rc = hashtab_map(policydb.p_classes.table, get_classes_callback,
 			*classes);
-	if (rc) {
-		int i;
-		for (i = 0; i < *nclasses; i++)
-			kfree((*classes)[i]);
-		kfree(*classes);
+	if (rc)
+		goto err;
+
+	for (i = 0; i < *nclasses; i++) {
+		if (!(*classes)[i]) {
+			rc = -EINVAL;
+			goto err;
+		}
 	}
 
 out:
+	read_unlock(&policy_rwlock);
+	return rc;
+
+err:
+	for (i = 0; i < *nclasses; i++)
+		kfree((*classes)[i]);
+	kfree(*classes);
 	read_unlock(&policy_rwlock);
 	return rc;
 }
