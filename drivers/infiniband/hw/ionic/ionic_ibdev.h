@@ -272,6 +272,7 @@ struct ionic_qp {
 	u8			sq_cmb;
 	bool			sq_flush;
 	bool			sq_flush_rcvd;
+	bool			sq_color;
 
 	spinlock_t		rq_lock; /* for posting and polling */
 	struct ionic_queue	rq;

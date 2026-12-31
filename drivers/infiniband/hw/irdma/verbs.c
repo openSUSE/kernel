@@ -622,6 +622,7 @@ static int irdma_setup_umode_qp(struct ib_udata *udata,
 				struct irdma_ucontext, ibucontext);
 	struct irdma_qp_uk_init_info *ukinfo = &info->qp_uk_init_info;
 	struct irdma_create_qp_req req;
+	u32 sq_quanta, rq_quanta;
 	unsigned long flags;
 	int ret;
 
@@ -659,6 +660,12 @@ static int irdma_setup_umode_qp(struct ib_udata *udata,
 		ukinfo->rq_size = init_attr->cap.max_recv_wr;
 		irdma_uk_calc_shift_wq(ukinfo, &ukinfo->sq_shift,
 				       &ukinfo->rq_shift);
+		sq_quanta = ukinfo->sq_size << ukinfo->sq_shift;
+		rq_quanta = ukinfo->rq_size << ukinfo->rq_shift;
+		if (!sq_quanta ||
+		    sq_quanta > ukinfo->uk_attrs->max_hw_wq_quanta ||
+		    rq_quanta > ukinfo->uk_attrs->max_hw_rq_quanta)
+			return -EINVAL;
 	} else {
 		ret = irdma_uk_calc_depth_shift_sq(ukinfo, &ukinfo->sq_depth,
 						   &ukinfo->sq_shift);
@@ -1024,8 +1031,8 @@ static int irdma_create_qp(struct ib_qp *ibqp,
 		iwqp->ibqp.qp_num = qp_num;
 	}
 
+	qp->qp_uk.qp_id = qp_num;
 	iwqp->iwpd = iwpd;
-	qp = &iwqp->sc_qp;
 	iwqp->iwscq = to_iwcq(init_attr->send_cq);
 	iwqp->iwrcq = to_iwcq(init_attr->recv_cq);
 	iwqp->host_ctx.va = init_info.host_ctx;
@@ -1594,13 +1601,20 @@ int irdma_modify_qp_roce(struct ib_qp *ibqp, struct ib_qp_attr *attr,
 				iwqp->iwarp_state = info.next_iwarp_state;
 				iwqp->ibqp_state = attr->qp_state;
 			}
-			if (iwqp->ibqp_state > IB_QPS_RTS &&
+			if (iwqp->ibqp_state > IB_QPS_SQD &&
 			    !iwqp->flush_issued) {
+				bool last_wqe_event;
+
+				iwqp->flush_issued = 1;
+				last_wqe_event = iwqp->ibqp_state == IB_QPS_ERR;
 				spin_unlock_irqrestore(&iwqp->lock, flags);
 				irdma_flush_wqes(iwqp, IRDMA_FLUSH_SQ |
 						       IRDMA_FLUSH_RQ |
 						       IRDMA_FLUSH_WAIT);
-				iwqp->flush_issued = 1;
+				if (last_wqe_event && iwqp->ibqp.srq &&
+				    !iwqp->sc_qp.qp_uk.destroy_pending)
+					irdma_ib_qp_event(iwqp,
+							  IRDMA_QP_EVENT_LAST_WQE_REACHED);
 			} else {
 				spin_unlock_irqrestore(&iwqp->lock, flags);
 			}
@@ -1990,6 +2004,10 @@ static int irdma_destroy_srq(struct ib_srq *ibsrq, struct ib_udata *udata)
 	struct irdma_device *iwdev = to_iwdev(ibsrq->device);
 	struct irdma_srq *iwsrq = to_iwsrq(ibsrq);
 	struct irdma_sc_srq *srq = &iwsrq->sc_srq;
+
+	xa_erase_irq(&iwdev->rf->srq_xa, iwsrq->srq_num);
+	irdma_srq_rem_ref(iwsrq);
+	wait_for_completion(&iwsrq->free_srq);
 
 	irdma_srq_wq_destroy(iwdev->rf, srq);
 	irdma_srq_free_rsrc(iwdev->rf, iwsrq);
@@ -2391,6 +2409,7 @@ static int irdma_create_srq(struct ib_srq *ibsrq,
 		return -EINVAL;
 
 	refcount_set(&iwsrq->refcnt, 1);
+	init_completion(&iwsrq->free_srq);
 	spin_lock_init(&iwsrq->lock);
 	err_code = irdma_alloc_rsrc(rf, rf->allocated_srqs, rf->max_srq,
 				    &iwsrq->srq_num, &rf->next_srq);
@@ -2407,7 +2426,7 @@ static int irdma_create_srq(struct ib_srq *ibsrq,
 	err_code = irdma_get_srqdepth(ukinfo->uk_attrs, attr->max_wr,
 				      shift, &depth);
 	if (err_code)
-		return err_code;
+		goto free_rsrc;
 
 	/* Actual SRQ size in WRs for ring and HW */
 	ukinfo->srq_size = depth >> shift;
@@ -2460,6 +2479,11 @@ static int irdma_create_srq(struct ib_srq *ibsrq,
 			goto srq_destroy;
 		}
 	}
+
+	err_code = xa_insert_irq(&rf->srq_xa, iwsrq->srq_num, iwsrq,
+				 GFP_KERNEL);
+	if (err_code)
+		goto srq_destroy;
 
 	return 0;
 
